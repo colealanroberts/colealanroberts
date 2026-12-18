@@ -1,0 +1,576 @@
+---
+/**
+ * Tap-to-enlarge for any <img data-lightbox>. Include it anywhere such images appear:
+ * it renders no markup, and the single <dialog> is created on first use, so several
+ * components can include it on one page.
+ *
+ * On touch devices the photo can be dragged to dismiss, like iOS Photos.
+ */
+---
+<style is:global>
+  img[data-lightbox] { cursor: zoom-in; }
+
+  /* Full-screen modal. */
+  .lightbox {
+    /* Softer than the global --spring: .spring(response: 0.5, dampingFraction: 0.75), ~615ms, overshoots ~3%. */
+    --spring-modal: linear(0, 0.029, 0.102, 0.201, 0.312, 0.425, 0.533, 0.632, 0.72, 0.794, 0.856, 0.906, 0.946, 0.975, 0.997, 1.011, 1.021, 1.026, 1.028, 1.028, 1.027, 1.024, 1.021, 1.018, 1.015, 1.012, 1.009, 1.007, 1.005, 1.003, 1);
+    box-sizing: border-box;
+    /* Full height of the *large* viewport, so on iOS the material runs down behind Safari's
+       toolbar. The extra bottom padding (100lvh - 100dvh, the part currently hidden behind the
+       toolbar) keeps the photo and caption centred in the visible area. */
+    inset: 0 0 auto; width: 100%; height: 100vh; height: 100lvh; max-width: none; max-height: none;
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(max(16px, env(safe-area-inset-bottom)) + 100lvh - 100dvh);
+    border: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--foreground);
+    background: transparent;
+    cursor: zoom-out;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lightbox:not([open]) { display: none; }
+  .lightbox::backdrop { background: transparent; }
+
+  /* Background in the site's own colour (matches the browser's status bar and toolbar tint).
+     On its own layer so drag-to-dismiss can fade it (--material-opacity) without fading the photo. */
+  .lightbox::before {
+    content: '';
+    position: absolute; inset: 0; /* fills the dialog, including the part behind the toolbar */
+    background-color: var(--background);
+    opacity: var(--material-opacity, 1);
+  }
+
+  /* A strip along the top edge that never fades. Safari tints its status bar from fixed elements
+     touching the top; if the whole background faded, the tint would jump mid-transition. Keeping
+     this edge solid (in the page's own colour) holds the tint steady until the view closes. */
+  .lightbox::after {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: max(1px, env(safe-area-inset-top));
+    background-color: var(--background);
+    pointer-events: none;
+  }
+
+  .lightbox img {
+    /* Above the caption and close button, so a dragged photo passes over them. */
+    position: relative; z-index: 1;
+    display: block; width: auto; height: auto;
+    max-width: 100%; max-height: 100%;
+    border-radius: 4px;
+    /* No will-change: transform here. It makes browsers keep one fixed-resolution snapshot of
+       the photo for animations, so a photo scaled up (the zoom from a larger photo on the page,
+       or double-tap zoom) is drawn soft and then visibly re-sharpens when the animation ends. */
+  }
+  /* Leave room for the caption under the photo. */
+  .lightbox.has-caption img { max-height: calc(100% - 4.5em); }
+  .lightbox-caption {
+    position: relative;
+    max-width: 60ch; margin: 12px 0 0;
+    color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; text-align: center;
+    /* Background fade x covered-by-photo fade, so the two combine instead of fighting. */
+    /* Background fade x covered-by-photo fade, so the two combine instead of fighting. */
+    opacity: calc(var(--material-opacity, 1) * var(--cover));
+  }
+  /* Caption and close button: 1 = clear, 0 = covered by the dragged photo. Set every frame while dragging. */
+  @property --cover { syntax: '<number>'; inherits: false; initial-value: 1; }
+  .lightbox-caption[hidden] { display: none; }
+  /* Held back until the photo has zoomed in, then a 450ms fade with an ease-out curve. */
+  .lightbox-caption { transition: opacity 450ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .lightbox.presenting .lightbox-caption { opacity: 0; transition: none; }
+  /* Out of the way while zoomed in (fades with the base 450ms transition). */
+  .lightbox.zoomed .lightbox-caption { opacity: 0; }
+  /* Always on top, including over a dragged or zoomed photo, on a small translucent blurred
+     material so it stays legible over the photo. */
+  .lightbox-close {
+    position: absolute; z-index: 2; top: max(16px, env(safe-area-inset-top)); right: 16px;
+    width: 36px; height: 36px; padding: 0;
+    color: var(--foreground);
+    /* A light tint (like iOS dark-mode materials), so the box reads against the dark background. */
+    background-color: rgb(255 255 255 / 12%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 0; border-radius: 4px;
+    font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer;
+    opacity: var(--material-opacity, 1);
+  }
+  @media (prefers-color-scheme: light) {
+    .lightbox-close { background-color: rgb(0 0 0 / 6%); }
+  }
+
+  /* Desktop: keep clear space around the photo, so it never runs to the window edges or under
+     the close button (which sits 24px in from the corner). */
+  @media (hover: hover) and (pointer: fine) {
+    .lightbox { padding: 76px 76px calc(48px + 100lvh - 100dvh); }
+    .lightbox-close { top: 24px; right: 24px; }
+  }
+  .lightbox-close:focus { outline: none; }
+
+  /* Lock page scroll while open. */
+  html:has(.lightbox[open]) { overflow: hidden; }
+
+  /* Touch: one-finger drags go to drag-to-dismiss; pinch-zoom stays with the browser. */
+  @media (hover: none) and (pointer: coarse) {
+    .lightbox { touch-action: pinch-zoom; }
+  }
+
+  /* Transition states (set from the script). The photo zooms between its spot on the page and
+     full screen, like an iOS collection view; the material and close button fade alongside. */
+  .lightbox.instant, .lightbox.instant *, .lightbox.instant::before,
+  .lightbox.dragging :is(img, .lightbox-close), .lightbox.dragging::before { transition: none; }
+  /* While dragging, the caption hides whenever the photo passes over it. */
+  /* While dragging, the caption's opacity follows the finger directly (no transition). */
+  .lightbox.dragging .lightbox-caption { transition: none; }
+  /* border-radius moves with the transform so the corners look the same 4px at every scale. */
+  .lightbox.presenting img, .lightbox.settling img { transition: transform 615ms var(--spring-modal), border-radius 615ms var(--spring-modal); }
+  .lightbox.returning img { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1), border-radius 420ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .lightbox.flinging img { transition: transform 260ms cubic-bezier(0.3, 0, 0.8, 0.4), border-radius 260ms cubic-bezier(0.3, 0, 0.8, 0.4); }
+  .lightbox.presenting .lightbox-close, .lightbox.presenting::before,
+  .lightbox:is(.settling, .returning, .flinging) :is(.lightbox-close, .lightbox-caption),
+  .lightbox:is(.settling, .returning, .flinging)::before { transition: opacity 300ms ease; }
+  .lightbox.fading { opacity: 0; transition: opacity 200ms ease; }
+
+</style>
+
+<script>
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Drag-to-dismiss tuning.
+  const SLOP = 10;              // px before a touch counts as a drag (smaller is a tap)
+  const DISMISS_DISTANCE = 100; // px of vertical drag that dismisses on release
+  const DISMISS_VELOCITY = 0.5; // px/ms flick that dismisses regardless of distance
+  const FADE_DISTANCE = 300;    // px of drag over which the material fades out
+
+  // Transition durations, matching the CSS.
+  const PRESENT_MS = 615, RETURN_MS = 420, FLING_MS = 260, FADE_MS = 200;
+
+  let dialog: HTMLDialogElement;
+  let photo: HTMLImageElement;
+  let caption: HTMLParagraphElement;
+  let closeButton: HTMLButtonElement;
+  let source: HTMLImageElement | undefined; // the photo on the page that was tapped
+  let closing = false;
+  let dragging = false;
+
+  const animate = () => !reduceMotion.matches;
+  const later = (ms: number, fn: () => void) => window.setTimeout(fn, ms);
+
+  // Set the photo's transform. The corner radius is divided by the scale so the visible corners
+  // stay a constant 4px however big or small the photo is drawn.
+  const RADIUS = 4;
+  function setTransform(transform: string, scale = 1) {
+    photo.style.transform = transform;
+    if (scale === 1) photo.style.removeProperty('border-radius');
+    else photo.style.borderRadius = `${RADIUS / scale}px`;
+  }
+
+  // A critically damped spring (no bounce) as a CSS linear() easing, starting at `velocity`
+  // (in progress per ms, i.e. px/ms divided by the distance to travel). Lets an animation pick
+  // up at the speed the finger released at, like iOS.
+  function velocitySpring(velocity: number, responseMs = 330) {
+    const w = (2 * Math.PI) / responseMs;
+    const v0 = Math.max(-w, Math.min(3 * w, velocity)); // keep extreme flicks sane
+    const x = (t: number) => 1 - (1 + (w - v0) * t) * Math.exp(-w * t);
+    let duration = 150;
+    while (duration < 1500 && (Math.abs(1 - x(duration)) > 0.002 || Math.abs(1 - x(duration + 50)) > 0.002)) duration += 10;
+    const points = Array.from({ length: 41 }, (_, i) => +x((duration * i) / 40).toFixed(4));
+    points[40] = 1;
+    return { easing: `linear(${points.join(', ')})`, duration };
+  }
+
+  function setState(state?: 'presenting' | 'settling' | 'returning' | 'flinging' | 'dragging' | 'instant' | 'fading') {
+    dialog.classList.remove('presenting', 'settling', 'returning', 'flinging', 'dragging', 'instant', 'fading');
+    if (state) dialog.classList.add(state);
+  }
+  const setMaterial = (opacity?: number) =>
+    opacity === undefined ? dialog.style.removeProperty('--material-opacity') : dialog.style.setProperty('--material-opacity', String(opacity));
+
+  // Transform that puts the full-screen photo exactly over `target`. Uses the untransformed
+  // layout box (offset*), so it works mid-drag; the dialog fills the viewport at 0,0.
+  function transformTo(target: DOMRect) {
+    const width = photo.offsetWidth, height = photo.offsetHeight;
+    if (!width || !height) return undefined;
+    const dx = target.left + target.width / 2 - (photo.offsetLeft + width / 2);
+    const dy = target.top + target.height / 2 - (photo.offsetTop + height / 2);
+    const scale = target.width / width;
+    return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, scale };
+  }
+  // Where the tapped photo is now, if it's on screen to return to.
+  function sourceRect() {
+    const rect = source?.getBoundingClientRect();
+    if (!rect || !rect.width || rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return undefined;
+    return rect;
+  }
+
+  function getDialog() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.className = 'lightbox';
+    dialog.setAttribute('aria-label', 'Photo');
+    photo = document.createElement('img');
+    // Browsers (Chrome especially) draw very large images off the main thread and paint them empty
+    // until that's done. This photo replaces the one on the page in a single frame, so it must be
+    // drawn the moment it appears: sync decoding turns that deferral off.
+    photo.decoding = 'sync';
+    const close = closeButton = document.createElement('button');
+    close.type = 'button';
+    close.className = 'lightbox-close';
+    close.setAttribute('aria-label', 'Close');
+    close.textContent = '×';
+    caption = document.createElement('p');
+    caption.className = 'lightbox-caption';
+
+    dialog.append(photo, caption, close);
+    document.body.append(dialog);
+    setUpDismissal();
+    return dialog;
+  }
+
+  // Show a photo (and its caption, set by the gallery as data-caption) in the viewer.
+  function showPhoto(img: HTMLImageElement) {
+    photo.src = img.currentSrc || img.src;
+    photo.alt = img.alt;
+    const text = img.dataset.caption ?? '';
+    caption.textContent = text;
+    caption.hidden = !text;
+    dialog.classList.toggle('has-caption', !!text);
+  }
+  // Wait for the photo to finish downloading and decoding before showing it, so it never draws in
+  // half-loaded (these are progressive JPEGs). Instant when it's already loaded; capped at 1s.
+  const decoded = () => Promise.race([photo.decode().catch(() => {}), new Promise((resolve) => later(1000, resolve))]);
+
+  async function present(from: HTMLImageElement) {
+    if (dialog?.open) return;
+    getDialog();
+    source = from;
+    closing = false;
+    showPhoto(from);
+    await decoded();
+    setState('instant');
+    dialog.showModal();
+
+    const start = animate() && photo.complete ? transformTo(from.getBoundingClientRect()) : undefined;
+    if (!start) { setState(); return; }
+
+    // Start exactly over the tapped photo, then spring to full screen.
+    setTransform(start.transform, start.scale);
+    setMaterial(0);
+    from.style.visibility = 'hidden';
+    photo.getBoundingClientRect(); // commit the start position before transitioning
+    setState('presenting');
+    setTransform('');
+    setMaterial();
+    later(PRESENT_MS, () => { if (dialog.classList.contains('presenting')) setState(); });
+  }
+
+  // Hand back to the photo on the page. It was hidden while the viewer was open, and Chrome drops
+  // the decoded image of hidden elements; showing it again would draw it blank for a frame or two
+  // (content -> empty -> content). So decode it first, then swap in the same frame.
+  async function finish() {
+    const pagePhoto = source;
+    if (pagePhoto) await Promise.race([pagePhoto.decode().catch(() => {}), new Promise((resolve) => later(100, resolve))]);
+    if (pagePhoto) {
+      // Same deferral on the way back: draw the page photo the moment it reappears.
+      pagePhoto.decoding = 'sync';
+      pagePhoto.style.visibility = '';
+    }
+    setState('instant');
+    dialog.close();
+  }
+
+  // Close, returning the photo to its spot on the page when it's on screen.
+  function dismiss({ fromDrag = false, dx = 0, dy = 0, vx = 0, vy = 0 } = {}) {
+    if (closing) return;
+    closing = true;
+    if (!animate()) return finish();
+
+    const target = sourceRect();
+    const end = target && transformTo(target);
+    if (end && target) {
+      setState('returning');
+      let duration = RETURN_MS;
+      if (fromDrag) {
+        // Carry the release speed into the return: velocity along the path, as a fraction of it.
+        const now = photo.getBoundingClientRect();
+        const pathX = target.left + target.width / 2 - (now.left + now.width / 2);
+        const pathY = target.top + target.height / 2 - (now.top + now.height / 2);
+        const distance = Math.hypot(pathX, pathY);
+        if (distance > 1) {
+          const spring = velocitySpring((vx * pathX + vy * pathY) / distance / distance);
+          duration = spring.duration;
+          photo.style.transition = `transform ${duration}ms ${spring.easing}, border-radius ${duration}ms ${spring.easing}`;
+        }
+      }
+      setTransform(end.transform, end.scale);
+      setMaterial(0);
+      return later(duration, finish);
+    }
+    if (fromDrag) {
+      // Nowhere to return to: throw it off screen in the drag direction.
+      setState('flinging');
+      setTransform(`translate(${dx}px, ${(dy < 0 ? -1 : 1) * innerHeight}px) scale(0.75)`, 0.75);
+      setMaterial(0);
+      return later(FLING_MS, finish);
+    }
+    setState('fading');
+    later(FADE_MS, finish);
+  }
+
+  function setUpDismissal() {
+    const pointers = new Set<number>();
+    let start: { x: number; y: number } | undefined;
+    let suppressClick = false;
+    // Finger velocity in px/ms (smoothed), for flick-to-dismiss, momentum and the return spring.
+    let lastX = 0, lastY = 0, lastTime = 0, vx = 0, vy = 0;
+
+    // Double-tap zoom, like iOS Photos. `scale` is the photo's zoom; `pan` its offset while zoomed.
+    // Zooms until the photo fills the screen (or 2x if it nearly does already), at most 4x.
+    const MIN_ZOOM = 2, MAX_ZOOM = 4;
+    // Pan momentum: iOS's normal scroll deceleration, and a much stronger brake past an edge.
+    const DECELERATION = 0.998, EDGE_DECELERATION = 0.96;
+    let momentum: number | undefined;
+    const DOUBLE_TAP_MS = 300, DOUBLE_TAP_DISTANCE = 40;
+    let scale = 1;
+    let pan = { x: 0, y: 0 };
+    let panStart = { x: 0, y: 0 };
+    let lastTap: { time: number; x: number; y: number } | undefined;
+    let singleTapTimer: number | undefined;
+    let tapTracked = false; // this touch is handled by the gestures below, not by `click`
+
+    const applyZoom = () => {
+      setTransform(scale === 1 ? '' : `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, scale);
+      dialog.classList.toggle('zoomed', scale > 1);
+    };
+    // How far the zoomed photo may be panned on each axis: its edges can't come inside the screen
+    // (or it stays centred on an axis where it's smaller than the screen).
+    const panBounds = () => {
+      const cx = photo.offsetLeft + photo.offsetWidth / 2, cy = photo.offsetTop + photo.offsetHeight / 2;
+      const w = photo.offsetWidth * scale, h = photo.offsetHeight * scale;
+      const axis = (center: number, size: number, screen: number) =>
+        size <= screen ? { min: screen / 2 - center, max: screen / 2 - center }
+                       : { min: screen - center - size / 2, max: size / 2 - center };
+      return { x: axis(cx, w, innerWidth), y: axis(cy, h, innerHeight) };
+    };
+    const clamp = (v: number, { min, max }: { min: number; max: number }) => Math.max(min, Math.min(max, v));
+    // Past the edge, movement is damped (rubber band) instead of stopping dead.
+    const rubber = (v: number, { min, max }: { min: number; max: number }) =>
+      v < min ? min - (min - v) * 0.3 : v > max ? max + (v - max) * 0.3 : v;
+    const settle = () => {
+      setState('settling');
+      applyZoom();
+      later(PRESENT_MS, () => { if (dialog.classList.contains('settling')) setState(); });
+    };
+    const stopMomentum = () => {
+      if (momentum !== undefined) cancelAnimationFrame(momentum);
+      momentum = undefined;
+    };
+    // After a flicked pan: keep gliding and slow down; past an edge, brake hard, then spring back.
+    const glide = (velocityX: number, velocityY: number) => {
+      let last = performance.now();
+      setState('dragging'); // no CSS transition: moved frame by frame
+      const step = (now: number) => {
+        const dt = Math.min(32, now - last);
+        last = now;
+        const bounds = panBounds();
+        const outX = pan.x < bounds.x.min || pan.x > bounds.x.max;
+        const outY = pan.y < bounds.y.min || pan.y > bounds.y.max;
+        velocityX *= Math.pow(outX ? EDGE_DECELERATION : DECELERATION, dt);
+        velocityY *= Math.pow(outY ? EDGE_DECELERATION : DECELERATION, dt);
+        pan = { x: pan.x + velocityX * dt, y: pan.y + velocityY * dt };
+        applyZoom();
+        if (Math.hypot(velocityX, velocityY) > 0.02) { momentum = requestAnimationFrame(step); return; }
+        momentum = undefined;
+        if (outX || outY) {
+          pan = { x: clamp(pan.x, bounds.x), y: clamp(pan.y, bounds.y) };
+          settle();
+        } else setState();
+      };
+      momentum = requestAnimationFrame(step);
+    };
+    // Zoom in so the tapped point stays under the finger, or back out to fit.
+    const toggleZoom = (x: number, y: number) => {
+      stopMomentum();
+      if (scale > 1) {
+        scale = 1; pan = { x: 0, y: 0 };
+      } else {
+        const cx = photo.offsetLeft + photo.offsetWidth / 2, cy = photo.offsetTop + photo.offsetHeight / 2;
+        const fill = Math.max(innerWidth / photo.offsetWidth, innerHeight / photo.offsetHeight);
+        const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fill));
+        scale = zoom;
+        const bounds = panBounds();
+        pan = { x: clamp((x - cx) * (1 - zoom), bounds.x), y: clamp((y - cy) * (1 - zoom), bounds.y) };
+      }
+      settle();
+    };
+    // Touch taps: wait briefly to see if a second tap makes it a double tap; otherwise close.
+    const handleTap = (event: PointerEvent) => {
+      if ((event.target as Element).closest('.lightbox-close')) return dismiss();
+      const tap = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+      if (lastTap && tap.time - lastTap.time < DOUBLE_TAP_MS && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < DOUBLE_TAP_DISTANCE) {
+        window.clearTimeout(singleTapTimer);
+        lastTap = undefined;
+        toggleZoom(tap.x, tap.y);
+        return;
+      }
+      lastTap = tap;
+      singleTapTimer = later(DOUBLE_TAP_MS, () => { lastTap = undefined; dismiss(); });
+    };
+    const resetZoom = () => {
+      stopMomentum();
+      window.clearTimeout(singleTapTimer);
+      lastTap = undefined;
+      scale = 1; pan = { x: 0, y: 0 };
+      dialog.classList.remove('zoomed');
+    };
+
+    const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+    // Fade the caption in proportion to how far the dragged photo has pushed
+    // into them, from whichever side. `lead`: px before contact the fade starts. `reach`: px into
+    // the element at which it's fully gone.
+    //   Caption: starts as the photo closes in (just inside the 12px resting gap) and is gone by
+    //   the middle of the text. (The close button sits above the photo, so it never fades.)
+    const covered = [
+      { el: () => caption, lead: 10, reach: (b: DOMRect) => b.height / 2 },
+    ];
+    const updateCovers = () => {
+      const a = photo.getBoundingClientRect();
+      for (const { el: get, lead, reach } of covered) {
+        const el = get();
+        if (el.hidden) continue;
+        const b = el.getBoundingClientRect();
+        // How far the photo reaches into the element on each axis (from either side; negative = gap).
+        const depthX = Math.min(a.right - b.left, b.right - a.left);
+        const depthY = Math.min(a.bottom - b.top, b.bottom - a.top);
+        const depth = Math.min(depthX, depthY);
+        let cover = depth > -lead ? Math.min(1, (depth + lead) / (reach(b) + lead)) : 0;
+        cover = cover * cover * (3 - 2 * cover); // smoothstep: gentle start and finish
+        el.style.setProperty('--cover', String(1 - cover));
+      }
+    };
+    const clearCovers = () => { caption.style.removeProperty('--cover'); closeButton.style.removeProperty('--cover'); };
+    const springBack = () => {
+      clearCovers();
+      setState('settling');
+      setTransform('');
+      setMaterial();
+      later(PRESENT_MS, () => { if (dialog.classList.contains('settling')) setState(); });
+    };
+    const endDrag = () => { start = undefined; dragging = false; };
+
+    dialog.addEventListener('pointerdown', (event) => {
+      tapTracked = false;
+      if (!touch.matches || event.pointerType !== 'touch' || closing) return;
+      pointers.add(event.pointerId);
+      // A second finger means pinch-zoom: hand back to the browser.
+      if (pointers.size > 1 || zoomed()) {
+        if (dragging) springBack();
+        endDrag();
+        return;
+      }
+      stopMomentum(); // touching a gliding photo catches it
+      start = { x: event.clientX, y: event.clientY };
+      tapTracked = true;
+      panStart = { ...pan };
+      lastX = event.clientX; lastY = event.clientY; lastTime = event.timeStamp; vx = 0; vy = 0;
+    });
+
+    dialog.addEventListener('pointermove', (event) => {
+      if (!start || !pointers.has(event.pointerId)) return;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (!dragging) {
+        if (Math.hypot(dx, dy) < SLOP) return;
+        dragging = true;
+        setState('dragging');
+      }
+      const elapsed = event.timeStamp - lastTime;
+      if (elapsed > 0) {
+        vx = 0.8 * ((event.clientX - lastX) / elapsed) + 0.2 * vx;
+        vy = 0.8 * ((event.clientY - lastY) / elapsed) + 0.2 * vy;
+      }
+      lastX = event.clientX; lastY = event.clientY; lastTime = event.timeStamp;
+      if (scale > 1) {
+        // Zoomed: one finger pans the photo instead of dragging to dismiss.
+        const bounds = panBounds();
+        pan = { x: rubber(panStart.x + dx, bounds.x), y: rubber(panStart.y + dy, bounds.y) };
+        applyZoom();
+        return;
+      }
+      const progress = Math.min(1, Math.abs(dy) / FADE_DISTANCE);
+      setTransform(`translate(${dx}px, ${dy}px) scale(${1 - progress * 0.25})`, 1 - progress * 0.25);
+      setMaterial(1 - progress);
+      updateCovers();
+    });
+
+    const release = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (start && !dragging && event.type === 'pointerup') { endDrag(); handleTap(event); return; }
+      if (!start || !dragging) { endDrag(); return; }
+      suppressClick = true;
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      endDrag();
+      // A finger held still before lifting has no velocity.
+      if (event.timeStamp - lastTime > 50) { vx = 0; vy = 0; }
+      if (scale > 1) {
+        // Released while panning: glide on if flicked, else spring back inside the edges.
+        if (Math.hypot(vx, vy) > 0.1) return glide(vx, vy);
+        const bounds = panBounds();
+        pan = { x: clamp(pan.x, bounds.x), y: clamp(pan.y, bounds.y) };
+        settle();
+        return;
+      }
+      // Dismiss past the distance, or on a flick in the direction of the drag.
+      const flicked = Math.abs(vy) > DISMISS_VELOCITY && Math.sign(vy) === Math.sign(dy);
+      if (event.type === 'pointerup' && (Math.abs(dy) > DISMISS_DISTANCE || flicked)) dismiss({ fromDrag: true, dx, dy, vx, vy });
+      else springBack();
+    };
+    dialog.addEventListener('pointerup', release);
+    dialog.addEventListener('pointercancel', release);
+
+    // Backup for touch-action: stop iOS from claiming one-finger drags (which would cancel ours)
+    // while leaving two-finger pinches alone.
+    dialog.addEventListener('touchmove', (event) => {
+      if (event.touches.length === 1 && !zoomed()) event.preventDefault();
+    }, { passive: false });
+
+    // When the page is pinch-zoomed, let one finger pan the zoomed photo instead of dragging.
+    window.visualViewport?.addEventListener('resize', () => {
+      dialog.style.touchAction = zoomed() ? 'auto' : '';
+    });
+
+    // Click anywhere (photo, background or button) to dismiss. On touch devices taps are handled
+    // in `release` instead, so a double tap can zoom.
+    dialog.addEventListener('click', () => {
+      if (suppressClick) { suppressClick = false; return; }
+      if (tapTracked) return;
+      dismiss();
+    });
+    // Escape: animate back instead of closing instantly.
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      dismiss();
+    });
+    dialog.addEventListener('close', () => {
+      if (source) source.style.visibility = '';
+      source = undefined;
+      pointers.clear();
+      endDrag();
+      resetZoom();
+      suppressClick = false;
+      // Let the closed state render before clearing the transition state.
+      requestAnimationFrame(() => {
+        clearCovers();
+        setState();
+        setTransform('');
+        photo.style.removeProperty('transition');
+        setMaterial();
+      });
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    const from = (event.target as Element).closest<HTMLImageElement>('img[data-lightbox]');
+    if (from) present(from);
+  });
+</script>

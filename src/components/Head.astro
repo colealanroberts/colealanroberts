@@ -9,3 +9,6 @@ import publicSans from '../assets/public-sans.woff2?url';
 <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`}>
 <link rel="preload" href={publicSans} as="font" type="font/woff2" crossorigin>
 <meta name="description" content={description}>
+<!-- Browser toolbar colour on mobile; keep in sync with --background in global.css. -->
+<meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f0d" media="(prefers-color-scheme: dark)">
