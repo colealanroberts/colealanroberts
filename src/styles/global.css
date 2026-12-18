@@ -201,17 +201,3 @@ ul>li>a {
     display: none;
   }
 }
-
-/* Counter roll (src/lib/roll-counter.ts): only the number is captured, so the rest of the page
-   stays live and clickable. */
-html[data-counter-roll] { view-transition-name: none; }
-html[data-counter-roll]::view-transition { pointer-events: none; }
-::view-transition-image-pair(counter-roll) { overflow: clip; }
-::view-transition-old(counter-roll) { animation: 200ms ease-in both counter-roll-up-out; }
-::view-transition-new(counter-roll) { animation: 200ms ease-out both counter-roll-up-in; }
-html[data-counter-roll='back']::view-transition-old(counter-roll) { animation-name: counter-roll-down-out; }
-html[data-counter-roll='back']::view-transition-new(counter-roll) { animation-name: counter-roll-down-in; }
-@keyframes counter-roll-up-out { to { transform: translateY(-100%); opacity: 0; } }
-@keyframes counter-roll-up-in { from { transform: translateY(100%); opacity: 0; } }
-@keyframes counter-roll-down-out { to { transform: translateY(100%); opacity: 0; } }
-@keyframes counter-roll-down-in { from { transform: translateY(-100%); opacity: 0; } }

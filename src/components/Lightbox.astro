@@ -257,9 +257,8 @@
     getDialog();
     source = from;
     closing = false;
-    // Lets the gallery hide its overlays (the paging dots) while the photo is away, and bring
-    // them back once it's returned.
-    from.closest<HTMLElement>('[data-photo-gallery]')?.setAttribute('data-viewing', '');
+    // Lets the gallery hide its arrows while the photo is away, and fade them in once it's back.
+    from.closest('[data-photo-gallery]')?.setAttribute('data-viewing', '');
     showPhoto(from);
     await decoded();
     setState('instant');

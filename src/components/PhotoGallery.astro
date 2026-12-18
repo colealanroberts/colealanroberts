@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { imageSizeFromFile } from 'image-size/fromFile';
 import Lightbox from './Lightbox.astro';
+import { dotsSize } from '../lib/liquid-dots';
 
 interface Photo {
   src: string;
@@ -53,13 +54,17 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
           </div>
         ))}
       </div>
-      <span class="dots" aria-hidden="true">{images.map((_, i) => <span class:list={['dot', { active: i === 0 }]} data-dot />)}</span>
+      <button type="button" class="nav prev" data-prev aria-label="Previous photo" tabindex="-1" disabled>&larr;</button>
+      <button type="button" class="nav next" data-next aria-label="Next photo" tabindex="-1">&rarr;</button>
+      {/* The dots are only visual; this tells screen readers which photo is showing. */}
+      <span class="position" aria-live="polite" data-position>{`1 of ${images.length}`}</span>
     </div>
-    <div class="controls">
-      <button type="button" class="nav" data-prev aria-label="Previous photo" tabindex="-1" disabled>&larr;</button>
-      <span class="counter" aria-live="polite"><span class="current" data-current style={`--digits: ${String(images.length).length}`}>1</span><span class="total"> / {images.length}</span></span>
-      <button type="button" class="nav" data-next aria-label="Next photo" tabindex="-1">&rarr;</button>
-    </div>
+    <svg class="dots" data-dots {...dotsSize(images.length)} aria-hidden="true">
+      <linearGradient gradientUnits="userSpaceOnUse" x1="0">
+        <stop stop-color="currentColor" stop-opacity="0.3" /><stop stop-color="currentColor" /><stop stop-color="currentColor" /><stop stop-color="currentColor" stop-opacity="0.3" />
+      </linearGradient>
+      <path />
+    </svg>
     {images.some((photo) => photo.caption) && (
       // Every photo's caption, stacked in one spot with only the current one visible, so the space
       // is always as tall as the longest caption and the page doesn't shift between photos.
@@ -131,73 +136,53 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
      slivers of background that look like a mistake. Set by the script, which knows the box's real
      shape once the 75vh cap applies. */
   .paging img.fill { width: 100%; height: 100%; max-height: none; object-fit: cover; }
-  .controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-  .counter { color: var(--foreground-secondary); font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .total { color: var(--foreground-muted); }
-  /* Fixed width so the buttons never shift. The bundled font has no tabular digits, so tabular-nums alone
-     isn't enough: 1.1ch fits its widest digit (8). --digits covers counts like 10+. */
-  .current { display: inline-block; width: calc(var(--digits) * 1.1ch); text-align: center; font-variant-numeric: tabular-nums; }
+  .viewport { position: relative; }
+  /* Arrows at the edges of the gallery box, not of the photo, so they stay put between photos of
+     different shapes. Square like .button (e.g. "Back to blog"), in a dark material like
+     SwiftUI's in both themes: readable on any photo, and a shade lighter than the page in dark mode,
+     where photos don't always reach the edges. */
   .nav {
+    position: absolute; top: calc(50% - 18px);
+    display: grid; place-items: center;
     width: 36px; height: 36px; padding: 0;
-    /* Same surface and corners as .button (e.g. "Back to blog"). */
-    color: var(--foreground); background-color: var(--surface);
+    color: #fff; background-color: rgb(40 40 38 / 60%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
     border: 0; border-radius: 4px;
     font: inherit; line-height: 1; cursor: pointer;
+    user-select: none; -webkit-user-select: none;
+    transition: opacity 250ms ease, background-color 180ms ease;
   }
-  .nav {
-    transition: opacity 780ms var(--spring), background-color 180ms ease;
-  }
-  .nav:hover:not(:disabled) { background-color: var(--surface-hover); }
-  .nav:disabled { opacity: 0.3; cursor: default; }
-  @media (prefers-reduced-motion: reduce) {
-    .nav { transition: opacity 200ms ease; }
-  }
+  .prev { left: 12px; }
+  .next { right: 12px; }
+  .nav:hover { background-color: rgb(70 70 67 / 70%); }
+  /* Hidden at the first and last photo. Still there for the mouse, so an extra click doesn't land
+     on the photo and open it. */
+  .nav:disabled { opacity: 0; cursor: default; }
+  /* Set by the full-screen viewer while one of these photos is open: hidden at once (the viewer
+     covers the page), then faded back in when the photo has landed. */
+  .photo-gallery[data-viewing] .nav { opacity: 0; transition: none; }
+  .position { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .paging figcaption { margin-top: 8px; text-align: center; }
 
-  /* Touch devices swipe; buttons are for pointer devices. */
-  /* Pill page indicator, shown on touch devices in place of the counter, overlaid on the photo. */
-  .viewport { position: relative; }
-  .dots {
-    display: none; align-items: center; gap: 6px;
-    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
-    pointer-events: none;
-    /* White in both modes, since it sits on the photo. */
-    /* Fades and rises back in when the full-screen viewer hands the photo back. */
-    transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1), translate 780ms var(--spring);
-  }
-  /* Set by the viewer while one of this gallery's photos is open: hidden at once (the viewer
-     covers it), so the transition above only plays on the way back. */
-  .photo-gallery[data-viewing] .dots { opacity: 0; translate: 0 6px; transition: none; }
-  .dot {
-    width: 6px; height: 6px; border-radius: 3px;
-    background-color: #fff; opacity: 0.5;
-    transition: width 780ms var(--spring), opacity 200ms ease;
-  }
-  .dot.active { width: 20px; opacity: 1; }
-  @media (prefers-reduced-motion: reduce) {
-    .dot { transition: opacity 200ms ease; }
-    .dots { transition: opacity 200ms ease; translate: none !important; }
-  }
+  /* Pill page indicator, beneath the photo. 12px from the photo to the dots: 4px of that is space
+     built into the drawing. */
+  .dots { display: block; margin: 8px auto 0; overflow: visible; color: var(--foreground); }
+  /* The site's dark colour (dark mode's --background) on the light page. */
+  @media (prefers-color-scheme: light) { .dots { color: #0e0f0d; } }
 
   @media (hover: none) and (pointer: coarse) {
     /* Captions are leading-aligned with the text around them on phones (centred under the
-       controls on desktop). */
+       dots on desktop). */
     .photo-captions .photo-caption, .paging figcaption { text-align: start; }
-    .nav { display: none; }
-    .dots { display: flex; }
-    /* Bottom-align photos so the indicator is always 16px above the photo's bottom edge. */
-    .controls { margin-top: 0; }
-    /* Hidden visually but still announced by screen readers. */
-    .counter { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .nav { display: none; } /* swipe instead */
   }
 </style>
 
 
 <script>
-  import { rollCounter } from '../lib/roll-counter';
+  import { liquidDots } from '../lib/liquid-dots';
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const touch = window.matchMedia('(hover: none) and (pointer: coarse)');
 
   // Fallback for galleries with photos that couldn't be measured at build time (e.g. remote
   // URLs): size the gallery to the tallest photo loaded so far, growing as more load.
@@ -220,6 +205,7 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   // How far a photo's shape may differ from the gallery box before it's letterboxed on the tinted
   // background instead of filling (and slightly cropping to) the box.
   const FILL_TOLERANCE = 0.15;
+  let galleryId = 0; // for unique SVG gradient ids
 
   for (const gallery of document.querySelectorAll<HTMLElement>('[data-photo-gallery]')) {
     const track = gallery.querySelector<HTMLElement>('[data-track]')!;
@@ -244,10 +230,11 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
 
     const prev = gallery.querySelector<HTMLButtonElement>('[data-prev]')!;
     const next = gallery.querySelector<HTMLButtonElement>('[data-next]')!;
-    const currentLabel = gallery.querySelector<HTMLElement>('[data-current]')!;
-    const dots = gallery.querySelectorAll<HTMLElement>('[data-dot]');
+    const position = gallery.querySelector<HTMLElement>('[data-position]')!;
     const photoCaptions = gallery.querySelectorAll<HTMLElement>('[data-photo-caption]');
     const count = track.children.length;
+    const drawDots = liquidDots(gallery.querySelector<SVGSVGElement>('[data-dots]')!, count, `gallery-dots-${galleryId++}`,
+      () => !reduceMotion.matches);
 
     const current = () => Math.round(track.scrollLeft / track.clientWidth);
     const go = (index: number) => {
@@ -256,14 +243,15 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     };
     let shown = 0;
     const update = () => {
+      // Follows the scroll position, so the pill stretches under the finger and bounces as it lands.
+      drawDots(track.scrollLeft / (track.clientWidth || 1));
+
       const index = current();
       prev.disabled = index === 0;
       next.disabled = index === count - 1;
       if (index === shown) return;
-      dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
       photoCaptions.forEach((caption, i) => caption.classList.toggle('current', i === index));
-      // Not on touch devices: the counter is hidden behind the dots there.
-      rollCounter(currentLabel, String(index + 1), index < shown, { animate: !touch.matches });
+      position.textContent = `${index + 1} of ${count}`;
       shown = index;
     };
 
@@ -274,7 +262,12 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     gallery.addEventListener('pointerdown', () => {
       if (!gallery.contains(document.activeElement)) gallery.focus({ preventScroll: true });
     });
-    gallery.addEventListener('keydown', (event) => {
+    // Arrow keys move the gallery under the mouse, or else the focused one.
+    document.addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return; // e.g. Cmd-Left is Back
+      if (document.querySelector('dialog[open]')) return;
+      const hovered = document.querySelector('[data-photo-gallery]:hover');
+      if ((hovered ?? document.activeElement?.closest('[data-photo-gallery]')) !== gallery) return;
       if (event.key === 'ArrowLeft') go(current() - 1);
       else if (event.key === 'ArrowRight') go(current() + 1);
       else return;
