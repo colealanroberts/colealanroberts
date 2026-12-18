@@ -1,4 +1,6 @@
 ---
+import path from 'node:path';
+import { imageSizeFromFile } from 'image-size/fromFile';
 import Lightbox from './Lightbox.astro';
 
 interface Photo {
@@ -17,17 +19,37 @@ interface Props {
 
 const { images, caption, layout = 'list' } = Astro.props;
 const paging = layout === 'paging' && images.length > 1;
+
+// Measure each photo at build time (local files in public/), as displayed: EXIF orientations
+// 5-8 are rotated 90°, so width and height swap. Remote or unreadable photos come back undefined
+// and are measured in the browser instead (see the script).
+async function measure(src: string) {
+  if (/^[a-z]+:\/\//i.test(src)) return undefined;
+  try {
+    const { width, height, orientation } = await imageSizeFromFile(path.join(process.cwd(), 'public', src));
+    return orientation && orientation >= 5 ? { width: height, height: width } : { width, height };
+  } catch {
+    return undefined;
+  }
+}
+const sizes = await Promise.all(images.map((photo) => measure(photo.src)));
+// Paging: the tallest photo for its width (smallest width / height) sets the gallery's shape, so
+// it never changes size between photos. Only when every photo was measured.
+const tallest = sizes.every(Boolean)
+  ? sizes.reduce((a, b) => (b!.width / b!.height < a!.width / a!.height ? b : a))
+  : undefined;
 const label = caption ?? 'Photo gallery';
 // The caption the enlarged view shows: the photo's own, or the gallery's when it has one photo.
 const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 ? caption : undefined);
 ---
 {paging ? (
-  <figure class="photo-gallery paging" data-photo-gallery role="region" aria-roledescription="carousel" aria-label={label} tabindex="-1">
+  <figure class="photo-gallery paging" data-photo-gallery role="region" aria-roledescription="carousel" aria-label={label} tabindex="-1"
+    style={tallest && `--tallest-ratio: ${tallest.width} / ${tallest.height}`} data-measured={tallest ? '' : undefined}>
     <div class="viewport">
       <div class="track" data-track>
         {images.map((photo, i) => (
           <div class="slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${images.length}`}>
-            <img src={photo.src} alt={photo.alt} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />
+            <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />
           </div>
         ))}
       </div>
@@ -39,14 +61,21 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
       <button type="button" class="nav" data-next aria-label="Next photo" tabindex="-1">&rarr;</button>
     </div>
     {images.some((photo) => photo.caption) && (
-      <p class="photo-caption" data-photo-caption aria-live="polite" hidden={!images[0].caption}>{images[0].caption}</p>
+      // Every photo's caption, stacked in one spot with only the current one visible, so the space
+      // is always as tall as the longest caption and the page doesn't shift between photos.
+      <div class="photo-captions" aria-live="polite">
+        {images.map((photo, i) => (
+          <p class:list={['photo-caption', { current: i === 0 }]} data-photo-caption>{photo.caption}</p>
+        ))}
+      </div>
     )}
     {caption && <figcaption>{caption}</figcaption>}
   </figure>
 ) : (
   <figure class="photo-gallery list">
-    {images.map((photo) => {
-      const img = <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />;
+    {images.map((photo, i) => {
+      // width/height reserve each photo's space before it loads, so the page doesn't shift.
+      const img = <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading="lazy" decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />;
       return photo.caption ? <div>{img}<p class="photo-caption">{photo.caption}</p></div> : img;
     })}
     {caption && <figcaption>{caption}</figcaption>}
@@ -65,8 +94,9 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   .list { display: flex; flex-direction: column; gap: 16px; }
   .list figcaption { margin-top: -4px; }
   .photo-caption { margin: 8px 0 0; color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; }
-  .paging .photo-caption { text-align: center; }
-  .photo-caption[hidden] { display: none; }
+  .photo-captions { display: grid; }
+  .photo-captions .photo-caption { grid-area: 1 / 1; text-align: center; visibility: hidden; }
+  .photo-captions .photo-caption.current { visibility: visible; }
 
   /* paging */
   .track {
@@ -83,7 +113,14 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   .track::-webkit-scrollbar { display: none; }
   .slide { flex: 0 0 100%; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; scroll-snap-stop: always; }
   /* Size the box to the photo itself so the rounded corners show on the photo, not on empty space. */
-  .paging img { width: auto; max-width: 100%; max-height: 75vh; }
+  /* Fixed shape: the tallest photo's aspect ratio (capped at 75% of the screen height), so the
+     gallery and the page below it don't jump as you move between photos. Every photo fits inside. */
+  .track { width: 100%; aspect-ratio: var(--tallest-ratio, auto); max-height: 75vh; }
+  .paging img { width: auto; max-width: 100%; max-height: min(100%, 75vh); }
+  /* A photo within 15% of the box's shape fills it (cropping a little), rather than leaving thin
+     slivers of background that look like a mistake. Set by the script, which knows the box's real
+     shape once the 75vh cap applies. */
+  .paging img.fill { width: 100%; height: 100%; max-height: none; object-fit: cover; }
   .controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 12px; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   .counter { color: var(--foreground-secondary); font-size: 0.875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .total { color: var(--foreground-muted); }
@@ -130,7 +167,6 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     .nav { display: none; }
     .dots { display: flex; }
     /* Bottom-align photos so the indicator is always 16px above the photo's bottom edge. */
-    .slide { align-items: flex-end; }
     .controls { margin-top: 0; }
     /* Hidden visually but still announced by screen readers. */
     .counter { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -144,14 +180,54 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const touch = window.matchMedia('(hover: none) and (pointer: coarse)');
 
+  // Fallback for galleries with photos that couldn't be measured at build time (e.g. remote
+  // URLs): size the gallery to the tallest photo loaded so far, growing as more load.
+  for (const gallery of document.querySelectorAll<HTMLElement>('[data-photo-gallery]:not([data-measured])')) {
+    let smallest = Infinity;
+    const measureLoaded = (img: HTMLImageElement) => {
+      if (!img.naturalWidth) return;
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (ratio >= smallest) return;
+      smallest = ratio;
+      gallery.style.setProperty('--tallest-ratio', `${img.naturalWidth} / ${img.naturalHeight}`);
+    };
+    for (const img of gallery.querySelectorAll<HTMLImageElement>('.slide img')) {
+      img.loading = 'eager'; // every photo is needed to know the tallest
+      if (img.complete) measureLoaded(img);
+      else img.addEventListener('load', () => measureLoaded(img), { once: true });
+    }
+  }
+
+  // How far a photo's shape may differ from the gallery box before it's letterboxed on the tinted
+  // background instead of filling (and slightly cropping to) the box.
+  const FILL_TOLERANCE = 0.15;
+
   for (const gallery of document.querySelectorAll<HTMLElement>('[data-photo-gallery]')) {
     const track = gallery.querySelector<HTMLElement>('[data-track]')!;
+
+    // Fill or letterbox each photo, by how close its shape is to the box's current shape.
+    const slidePhotos = gallery.querySelectorAll<HTMLImageElement>('.slide img');
+    const fit = () => {
+      if (!track.clientHeight) return;
+      const box = track.clientWidth / track.clientHeight;
+      for (const img of slidePhotos) {
+        const width = img.naturalWidth || Number(img.getAttribute('width'));
+        const height = img.naturalHeight || Number(img.getAttribute('height'));
+        if (!width || !height) continue;
+        const ratio = width / height;
+        const gap = ratio > box ? 1 - box / ratio : 1 - ratio / box; // share of the box left empty
+        img.classList.toggle('fill', gap < FILL_TOLERANCE);
+      }
+    };
+    fit();
+    new ResizeObserver(fit).observe(track);
+    slidePhotos.forEach((img) => img.addEventListener('load', fit));
+
     const prev = gallery.querySelector<HTMLButtonElement>('[data-prev]')!;
     const next = gallery.querySelector<HTMLButtonElement>('[data-next]')!;
     const currentLabel = gallery.querySelector<HTMLElement>('[data-current]')!;
     const dots = gallery.querySelectorAll<HTMLElement>('[data-dot]');
-    const photoCaption = gallery.querySelector<HTMLElement>('[data-photo-caption]');
-    const photos = gallery.querySelectorAll<HTMLImageElement>('.slide img');
+    const photoCaptions = gallery.querySelectorAll<HTMLElement>('[data-photo-caption]');
     const count = track.children.length;
 
     const current = () => Math.round(track.scrollLeft / track.clientWidth);
@@ -166,11 +242,7 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
       next.disabled = index === count - 1;
       if (index === shown) return;
       dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
-      if (photoCaption) {
-        const text = photos[index]?.dataset.caption ?? '';
-        photoCaption.textContent = text;
-        photoCaption.hidden = !text;
-      }
+      photoCaptions.forEach((caption, i) => caption.classList.toggle('current', i === index));
       // Not on touch devices: the counter is hidden behind the dots there.
       rollCounter(currentLabel, String(index + 1), index < shown, { animate: !touch.matches });
       shown = index;
