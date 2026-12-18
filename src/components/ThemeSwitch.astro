@@ -1,0 +1,89 @@
+---
+/**
+ * Light/dark switch, like a SwiftUI segmented Picker in the style of .button. Shows the system's
+ * theme until the visitor picks one, which is then remembered (see Head.astro).
+ */
+---
+<style>
+  .theme-switch {
+    /* .spring(dampingFraction: 0.75): overshoots ~3%, which stays inside the 3px of padding. */
+    --spring-thumb: linear(0, 0.029, 0.102, 0.201, 0.312, 0.425, 0.533, 0.632, 0.72, 0.794, 0.856, 0.906, 0.946, 0.975, 0.997, 1.011, 1.021, 1.026, 1.028, 1.028, 1.027, 1.024, 1.021, 1.018, 1.015, 1.012, 1.009, 1.007, 1.005, 1.003, 1);
+    position: relative;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    box-sizing: border-box;
+    height: 32px;
+    padding: 3px;
+    background-color: var(--surface);
+    border-radius: 4px;
+  }
+  .theme-switch[hidden] { display: none; }
+
+  /* The selected segment's background, which slides between the two. */
+  .theme-switch::before {
+    content: '';
+    position: absolute; top: 3px; bottom: 3px; left: 3px;
+    width: calc(50% - 3px);
+    background-color: light-dark(#fff, rgb(255 255 255 / 12%));
+    border-radius: 2px;
+  }
+  .theme-switch:has([value='dark']:checked)::before { translate: 100%; }
+
+  label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+    color: var(--foreground-secondary);
+    font-size: 0.625rem;
+    line-height: 1.7;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  label:hover, label:has(:checked) { color: var(--foreground); }
+
+  svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Invisible but still there for the keyboard and screen readers. Taller than the switch, so it's
+     still a 44px target for a finger. */
+  input { position: absolute; top: -9px; left: 0; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: inherit; }
+  .theme-switch:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-switch::before { transition: translate 500ms var(--spring-thumb), background-color var(--theme-duration) ease; }
+  }
+</style>
+<!-- Hidden until the script runs, as it does nothing without it. -->
+<div class="theme-switch" id="theme-switch" role="radiogroup" aria-label="Appearance" hidden>
+  <label><input type="radio" name="theme" value="light" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.75 1.75M17.65 17.65l1.75 1.75M4.6 19.4l1.75-1.75M17.65 6.35l1.75-1.75" /></svg>Light</label>
+  <label><input type="radio" name="theme" value="dark" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.8 8.8 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" /></svg>Dark</label>
+</div>
+<!-- Inline, so the right segment is selected before the first paint. -->
+<script is:inline>
+  {
+    const themeSwitch = document.getElementById('theme-switch');
+    const systemDark = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      const theme = document.documentElement.dataset.theme ?? (systemDark.matches ? 'dark' : 'light');
+      themeSwitch.querySelector(`[value="${theme}"]`).checked = true;
+    };
+    const restore = () => { applyTheme(savedTheme()); sync(); };
+
+    themeSwitch.addEventListener('change', ({ target }) => {
+      applyTheme(target.value);
+      try { localStorage.setItem('theme', target.value); } catch { /* lasts for this page only */ }
+    });
+    systemDark.addEventListener('change', sync);
+    // Keep up with a choice made in another tab, or on the page you just came Back from.
+    addEventListener('storage', restore);
+    addEventListener('pageshow', (event) => { if (event.persisted) restore(); });
+
+    sync();
+    themeSwitch.hidden = false;
+  }
+</script>

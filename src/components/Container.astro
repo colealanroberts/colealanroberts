@@ -5,6 +5,11 @@
     max-width: 68ch;
     margin: 0 auto;
     padding: 24px;
+    /* At least a full screen tall, so the footer sits at the bottom of short pages. */
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 48px);
+    min-height: calc(100svh - 48px);
   }
 </style>
 <div class="container">

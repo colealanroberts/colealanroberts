@@ -12,7 +12,8 @@
 
   /* Full-screen modal. */
   .lightbox {
-    /* Softer than the global --spring: .spring(response: 0.5, dampingFraction: 0.75), ~615ms, overshoots ~3%. */
+    /* Softer than the global --spring: .spring(response: 0.5, dampingFraction: 0.75), ~615ms, overshoots ~3%.
+       Desktop swaps in one without bounce (below). */
     --spring-modal: linear(0, 0.029, 0.102, 0.201, 0.312, 0.425, 0.533, 0.632, 0.72, 0.794, 0.856, 0.906, 0.946, 0.975, 0.997, 1.011, 1.021, 1.026, 1.028, 1.028, 1.027, 1.024, 1.021, 1.018, 1.015, 1.012, 1.009, 1.007, 1.005, 1.003, 1);
     box-sizing: border-box;
     /* Full height of the *large* viewport, so on iOS the material runs down behind Safari's
@@ -85,20 +86,19 @@
     width: 36px; height: 36px; padding: 0;
     color: var(--foreground);
     /* A light tint (like iOS dark-mode materials), so the box reads against the dark background. */
-    background-color: rgb(255 255 255 / 12%);
+    background-color: light-dark(rgb(0 0 0 / 6%), rgb(255 255 255 / 12%));
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     backdrop-filter: blur(20px) saturate(180%);
     border: 0; border-radius: 4px;
     font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer;
     opacity: var(--material-opacity, 1);
   }
-  @media (prefers-color-scheme: light) {
-    .lightbox-close { background-color: rgb(0 0 0 / 6%); }
-  }
 
   /* Desktop: keep clear space around the photo, so it never runs to the window edges or under
      the close button (which sits 24px in from the corner). */
   @media (hover: hover) and (pointer: fine) {
+    /* No bounce with a mouse: .spring(response: 0.45, dampingFraction: 1). */
+    .lightbox { --spring-modal: linear(0, 0.0339, 0.1129, 0.2124, 0.3174, 0.4189, 0.5121, 0.595, 0.6668, 0.728, 0.7793, 0.822, 0.8571, 0.8857, 0.909, 0.9277, 0.9428, 0.9548, 0.9644, 0.972, 0.978, 0.9828, 0.9866, 0.9895, 0.9918, 0.9936, 0.9951, 0.9962, 0.997, 0.9977, 1); }
     .lightbox { padding: 76px 76px calc(48px + 100lvh - 100dvh); }
     .lightbox-close { top: 24px; right: 24px; }
   }
@@ -124,7 +124,7 @@
   .lightbox.dragging .lightbox-caption { transition: none; }
   /* border-radius moves with the transform so the corners look the same 4px at every scale. */
   .lightbox.presenting img, .lightbox.settling img { transition: transform 615ms var(--spring-modal), border-radius 615ms var(--spring-modal), clip-path 615ms var(--spring-modal); }
-  .lightbox.returning img { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1), border-radius 420ms cubic-bezier(0.2, 0.9, 0.25, 1), clip-path 420ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .lightbox.returning img { transition: transform 340ms cubic-bezier(0.2, 0.9, 0.25, 1), border-radius 340ms cubic-bezier(0.2, 0.9, 0.25, 1), clip-path 340ms cubic-bezier(0.2, 0.9, 0.25, 1); }
   .lightbox.flinging img { transition: transform 260ms cubic-bezier(0.3, 0, 0.8, 0.4), border-radius 260ms cubic-bezier(0.3, 0, 0.8, 0.4), clip-path 260ms cubic-bezier(0.3, 0, 0.8, 0.4); }
   .lightbox.presenting .lightbox-close, .lightbox.presenting::before,
   .lightbox:is(.settling, .returning, .flinging) :is(.lightbox-close, .lightbox-caption),
@@ -144,7 +144,7 @@
   const FADE_DISTANCE = 300;    // px of drag over which the material fades out
 
   // Transition durations, matching the CSS.
-  const PRESENT_MS = 615, RETURN_MS = 420, FLING_MS = 260, FADE_MS = 200;
+  const PRESENT_MS = 615, RETURN_MS = 340, FLING_MS = 260, FADE_MS = 200;
 
   let dialog: HTMLDialogElement;
   let photo: HTMLImageElement;
@@ -252,17 +252,37 @@
   // half-loaded (these are progressive JPEGs). Instant when it's already loaded; capped at 1s.
   const decoded = () => Promise.race([photo.decode().catch(() => {}), new Promise((resolve) => later(1000, resolve))]);
 
+  // The viewer opens above the whole page, so the photo would cover the gallery's arrows at once.
+  // Put copies of them on top of it, in the same spots, and animate those out.
+  function fadeOutOverlays(from: HTMLImageElement) {
+    for (const overlay of from.closest('[data-photo-gallery]')?.querySelectorAll<HTMLElement>('[data-lightbox-overlay]') ?? []) {
+      const rect = overlay.getBoundingClientRect();
+      const opacity = getComputedStyle(overlay).opacity;
+      if (!rect.width || opacity === '0') continue; // hidden on touch devices, and at either end
+      const copy = overlay.cloneNode(true) as HTMLElement;
+      copy.setAttribute('aria-hidden', 'true');
+      Object.assign(copy.style, {
+        position: 'fixed', left: `${rect.left}px`, top: `${rect.top}px`, right: 'auto',
+        zIndex: '2', pointerEvents: 'none', transition: 'none',
+      });
+      dialog.append(copy);
+      const fade = copy.animate([{ opacity, scale: 1 }, { opacity: 0, scale: 0.95 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
+      fade.onfinish = fade.oncancel = () => copy.remove();
+    }
+  }
+
   async function present(from: HTMLImageElement) {
     if (dialog?.open) return;
     getDialog();
     source = from;
     closing = false;
-    // Lets the gallery hide its arrows while the photo is away, and fade them in once it's back.
-    from.closest('[data-photo-gallery]')?.setAttribute('data-viewing', '');
     showPhoto(from);
     await decoded();
     setState('instant');
+    if (animate()) fadeOutOverlays(from);
     dialog.showModal();
+    // The gallery hides its own arrows while the photo is away, and springs them in once it's back.
+    from.closest('[data-photo-gallery]')?.setAttribute('data-viewing', '');
 
     const start = animate() && photo.complete ? transformTo(from.getBoundingClientRect(), isCropped(from)) : undefined;
     if (!start) { setState(); return; }

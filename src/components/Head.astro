@@ -10,5 +10,21 @@ import publicSans from '../assets/public-sans.woff2?url';
 <link rel="preload" href={publicSans} as="font" type="font/woff2" crossorigin>
 <meta name="description" content={description}>
 <!-- Browser toolbar colour on mobile; keep in sync with --background in global.css. -->
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e0e0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" data-scheme="light">
+<meta name="theme-color" content="#0e0e0d" media="(prefers-color-scheme: dark)" data-scheme="dark">
+<!-- Inline, so a saved theme applies before the first paint. No saved theme: follow the system. -->
+<script is:inline>
+  window.savedTheme = () => {
+    try { return localStorage.getItem('theme'); } catch { return null; } // storage can be blocked
+  };
+  window.applyTheme = (theme) => {
+    const chosen = theme === 'light' || theme === 'dark';
+    if (chosen) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      const { scheme } = meta.dataset;
+      meta.media = chosen ? (scheme === theme ? 'all' : 'not all') : `(prefers-color-scheme: ${scheme})`;
+    }
+  };
+  applyTheme(savedTheme());
+</script>
