@@ -95,8 +95,18 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   .list figcaption { margin-top: -4px; }
   .photo-caption { margin: 8px 0 0; color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; }
   .photo-captions { display: grid; }
-  .photo-captions .photo-caption { grid-area: 1 / 1; text-align: center; visibility: hidden; }
-  .photo-captions .photo-caption.current { visibility: visible; }
+  /* Crossfade between photos' captions: the old one fades out quickly, then the new one fades in
+     on the same ease-out curve as the full-screen viewer's caption. visibility follows opacity
+     (instant on the way in, after the fade on the way out) so hidden captions aren't selectable. */
+  .photo-captions .photo-caption {
+    grid-area: 1 / 1; text-align: center;
+    opacity: 0; visibility: hidden;
+    transition: opacity 150ms ease-in, visibility 0s 150ms;
+  }
+  .photo-captions .photo-caption.current {
+    opacity: 1; visibility: visible;
+    transition: opacity 450ms cubic-bezier(0.22, 1, 0.36, 1) 100ms, visibility 0s;
+  }
 
   /* paging */
   .track {
@@ -152,7 +162,12 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
     pointer-events: none;
     /* White in both modes, since it sits on the photo. */
+    /* Fades and rises back in when the full-screen viewer hands the photo back. */
+    transition: opacity 350ms cubic-bezier(0.22, 1, 0.36, 1), translate 780ms var(--spring);
   }
+  /* Set by the viewer while one of this gallery's photos is open: hidden at once (the viewer
+     covers it), so the transition above only plays on the way back. */
+  .photo-gallery[data-viewing] .dots { opacity: 0; translate: 0 6px; transition: none; }
   .dot {
     width: 6px; height: 6px; border-radius: 3px;
     background-color: #fff; opacity: 0.5;
@@ -161,9 +176,13 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   .dot.active { width: 20px; opacity: 1; }
   @media (prefers-reduced-motion: reduce) {
     .dot { transition: opacity 200ms ease; }
+    .dots { transition: opacity 200ms ease; translate: none !important; }
   }
 
   @media (hover: none) and (pointer: coarse) {
+    /* Captions are leading-aligned with the text around them on phones (centred under the
+       controls on desktop). */
+    .photo-captions .photo-caption, .paging figcaption { text-align: start; }
     .nav { display: none; }
     .dots { display: flex; }
     /* Bottom-align photos so the indicator is always 16px above the photo's bottom edge. */

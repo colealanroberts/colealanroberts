@@ -68,7 +68,6 @@
     max-width: 60ch; margin: 12px 0 0;
     color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; text-align: center;
     /* Background fade x covered-by-photo fade, so the two combine instead of fighting. */
-    /* Background fade x covered-by-photo fade, so the two combine instead of fighting. */
     opacity: calc(var(--material-opacity, 1) * var(--cover));
   }
   /* Caption and close button: 1 = clear, 0 = covered by the dragged photo. Set every frame while dragging. */
@@ -110,6 +109,9 @@
 
   /* Touch: one-finger drags go to drag-to-dismiss; pinch-zoom stays with the browser. */
   @media (hover: none) and (pointer: coarse) {
+    /* Leading-aligned on phones, across the full width (a short caption would otherwise shrink to
+       its text and sit centred). */
+    .lightbox-caption { align-self: stretch; max-width: none; text-align: start; }
     .lightbox { touch-action: pinch-zoom; }
   }
 
@@ -255,6 +257,9 @@
     getDialog();
     source = from;
     closing = false;
+    // Lets the gallery hide its overlays (the paging dots) while the photo is away, and bring
+    // them back once it's returned.
+    from.closest<HTMLElement>('[data-photo-gallery]')?.setAttribute('data-viewing', '');
     showPhoto(from);
     await decoded();
     setState('instant');
@@ -292,6 +297,7 @@
     setState('instant');
     photo.style.clipPath = '';
     dialog.close();
+    pagePhoto?.closest('[data-photo-gallery]')?.removeAttribute('data-viewing');
   }
 
   // Close, returning the photo to its spot on the page when it's on screen.
