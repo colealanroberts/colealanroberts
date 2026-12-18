@@ -2,6 +2,7 @@
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { render } from 'astro:content';
 import BlogLayout from '../../layouts/BlogLayout.astro';
+import PhotoGallery from '../../components/PhotoGallery.astro';
 import { getBlogPosts } from '../../lib/blog';
 
 export const getStaticPaths = (async () => {
@@ -13,4 +14,4 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { post, postNumber } = Astro.props;
 const { Content } = await render(post);
 ---
-<BlogLayout post={post} postNumber={postNumber}><Content /></BlogLayout>
+<BlogLayout post={post} postNumber={postNumber}><Content components={{ PhotoGallery }} /></BlogLayout>
