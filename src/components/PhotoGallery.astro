@@ -54,8 +54,8 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
           </div>
         ))}
       </div>
-      <button type="button" class="nav prev" data-prev aria-label="Previous photo" tabindex="-1" disabled>&larr;</button>
-      <button type="button" class="nav next" data-next aria-label="Next photo" tabindex="-1">&rarr;</button>
+      <button type="button" class="nav prev" data-prev data-lightbox-overlay aria-label="Previous photo" tabindex="-1" disabled>&larr;</button>
+      <button type="button" class="nav next" data-next data-lightbox-overlay aria-label="Next photo" tabindex="-1">&rarr;</button>
       {/* The dots are only visual; this tells screen readers which photo is showing. */}
       <span class="position" aria-live="polite" data-position>{`1 of ${images.length}`}</span>
     </div>
@@ -93,18 +93,18 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   .photo-gallery { margin: 32px 0; }
   img { display: block; width: 100%; height: auto; margin: 0; border-radius: 4px; }
   .photo-gallery:focus, .nav:focus { outline: none; }
-  figcaption { color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; }
+  figcaption { color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; text-align: center; }
 
   /* list */
   .list { display: flex; flex-direction: column; gap: 16px; }
   .list figcaption { margin-top: -4px; }
-  .photo-caption { margin: 8px 0 0; color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; }
+  .photo-caption { margin: 8px 0 0; color: var(--foreground-secondary); font-size: 0.875rem; line-height: 1.7; text-align: center; }
   .photo-captions { display: grid; }
   /* Crossfade between photos' captions: the old one fades out quickly, then the new one fades in
      on the same ease-out curve as the full-screen viewer's caption. visibility follows opacity
      (instant on the way in, after the fade on the way out) so hidden captions aren't selectable. */
   .photo-captions .photo-caption {
-    grid-area: 1 / 1; text-align: center;
+    grid-area: 1 / 1;
     opacity: 0; visibility: hidden;
     transition: opacity 150ms ease-in, visibility 0s 150ms;
   }
@@ -116,6 +116,9 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   /* paging */
   .track {
     display: flex;
+    /* Seen only mid-swipe. Also keeps a 1px sliver of the next photo from showing at the edge, since
+       the column's width is rarely a whole number of pixels. */
+    gap: 16px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
@@ -150,7 +153,7 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     border: 0; border-radius: 4px;
     font: inherit; line-height: 1; cursor: pointer;
     user-select: none; -webkit-user-select: none;
-    transition: opacity 250ms ease, background-color 180ms ease;
+    transition: opacity 150ms ease, background-color 180ms ease, scale 480ms var(--spring);
   }
   .prev { left: 12px; }
   .next { right: 12px; }
@@ -158,22 +161,26 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   /* Hidden at the first and last photo. Still there for the mouse, so an extra click doesn't land
      on the photo and open it. */
   .nav:disabled { opacity: 0; cursor: default; }
-  /* Set by the full-screen viewer while one of these photos is open: hidden at once (the viewer
-     covers the page), then faded back in when the photo has landed. */
-  .photo-gallery[data-viewing] .nav { opacity: 0; transition: none; }
+  /* Set by the full-screen viewer while one of these photos is open. Hidden at once, as the viewer
+     animates copies of the arrows out; once the photo has landed they fade and bounce back in. */
+  .photo-gallery[data-viewing] .nav { opacity: 0; scale: 0.88; transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .photo-gallery[data-viewing] .nav { scale: none; }
+  }
   .position { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .paging figcaption { margin-top: 8px; text-align: center; }
+  .paging figcaption { margin-top: 8px; }
 
   /* Pill page indicator, beneath the photo. 12px from the photo to the dots: 4px of that is space
      built into the drawing. */
-  .dots { display: block; margin: 8px auto 0; overflow: visible; color: var(--foreground); }
+  .dots { display: block; margin: 8px auto 0; overflow: visible; }
   /* The site's dark colour (dark mode's --background) on the light page. */
-  @media (prefers-color-scheme: light) { .dots { color: #0e0e0d; } }
+  .dots { color: light-dark(#0e0e0d, #fff); transition: color var(--theme-duration) ease; }
+  @media (prefers-reduced-motion: reduce) { .dots { transition: none; } }
 
   @media (hover: none) and (pointer: coarse) {
     /* Captions are leading-aligned with the text around them on phones (centred under the
-       dots on desktop). */
-    .photo-captions .photo-caption, .paging figcaption { text-align: start; }
+       photo on desktop). */
+    .photo-caption, figcaption { text-align: start; }
     .nav { display: none; } /* swipe instead */
   }
 </style>
@@ -236,15 +243,17 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
     const drawDots = liquidDots(gallery.querySelector<SVGSVGElement>('[data-dots]')!, count, `gallery-dots-${galleryId++}`,
       () => !reduceMotion.matches);
 
-    const current = () => Math.round(track.scrollLeft / track.clientWidth);
+    // The distance from one photo to the next: a slide plus the gap.
+    const step = () => track.children[1].getBoundingClientRect().left - track.children[0].getBoundingClientRect().left || 1;
+    const current = () => Math.round(track.scrollLeft / step());
     const go = (index: number) => {
       const target = Math.max(0, Math.min(count - 1, index));
-      track.scrollTo({ left: target * track.clientWidth, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      track.scrollTo({ left: target * step(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
     };
     let shown = 0;
     const update = () => {
       // Follows the scroll position, so the pill stretches under the finger and bounces as it lands.
-      drawDots(track.scrollLeft / (track.clientWidth || 1));
+      drawDots(track.scrollLeft / step());
 
       const index = current();
       prev.disabled = index === 0;

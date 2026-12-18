@@ -7,7 +7,7 @@ import { getBlogPosts } from '../../lib/blog';
 
 export const getStaticPaths = (async () => {
   const posts = await getBlogPosts();
-  return posts.map((post, index) => ({ params: { id: post.id }, props: { post, postNumber: String(index + 1).padStart(2, '0') } }));
+  return posts.map((post, index) => ({ params: { id: post.id }, props: { post, postNumber: String(posts.length - index).padStart(2, '0') } }));
 }) satisfies GetStaticPaths;
 
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;

@@ -7,47 +7,54 @@
 }
 
 :root {
+  /* Follows the system unless the visitor picked a theme (data-theme, set in Head.astro). */
   color-scheme: light dark;
-  --background: #0e0e0d;
-  --foreground: #fff;
-  --foreground-muted: #6f6f6e;
+  --theme-duration: 350ms;
+  --background: light-dark(#ffffff, #0e0e0d);
+  --foreground: light-dark(#111210, #fff);
+  --foreground-muted: light-dark(#74766f, #6f6f6e);
   --font-sans: 'Public Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --foreground-secondary: #a1a39f;
-  --quote-color: #b7b9b5;
+  --foreground-secondary: light-dark(#5c5e59, #a1a39f);
+  --quote-color: light-dark(#3f413c, #b7b9b5);
   --accent: #007aff;
-  --highlight: #cd5900;
-  --separator-color: rgb(255 255 255 / 10%);
-  --border-color: #292b27;
-  --code-background: #20221e;
-  --surface: rgb(255 255 255 / 5%);
-  --surface-hover: rgb(255 255 255 / 8%);
+  --highlight: light-dark(#f06000, #cd5900);
+  --separator-color: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%));
+  --border-color: light-dark(#e2e3df, #292b27);
+  --code-background: light-dark(#eeefeb, #20221e);
+  --surface: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%));
+  --surface-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%));
   /* Spring like SwiftUI's .spring(response: 0.5, dampingFraction: 0.6): settles in ~780ms, overshoots ~9%. */
   --spring: linear(0, 0.047, 0.163, 0.314, 0.477, 0.633, 0.771, 0.884, 0.97, 1.031, 1.07, 1.089, 1.095, 1.09, 1.079, 1.065, 1.049, 1.034, 1.021, 1.011, 1.003, 0.997, 0.993, 0.992, 0.991, 0.991, 0.993, 0.994, 0.995, 0.997, 1);
 }
 
-@media (prefers-color-scheme: light) {
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+/* Colours ease between light and dark together. Registering them as colours is what lets the
+   browser animate the variables themselves, so everything that uses one stays in step. */
+@property --background { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --foreground-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --foreground-secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --quote-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --highlight { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --separator-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --border-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --code-background { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --surface-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
   :root {
-    --background: #ffffff;
-    --foreground: #111210;
-    --foreground-muted: #74766f;
-    --foreground-secondary: #5c5e59;
-    --quote-color: #3f413c;
-    --highlight: #f06000;
-    --separator-color: rgb(0 0 0 / 10%);
-    --border-color: #e2e3df;
-    --code-background: #eeefeb;
-    --surface: rgb(0 0 0 / 5%);
-    --surface-hover: rgb(0 0 0 / 8%);
+    transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --surface, --surface-hover;
+    transition-duration: var(--theme-duration);
+    transition-timing-function: ease;
   }
 
-  /* Code blocks: Shiki writes the dark theme inline and the light theme as --shiki-light variables. */
+  /* Code colours are written inline by Shiki rather than taken from the variables. */
   .astro-code,
-  .astro-code span {
-    color: var(--shiki-light) !important;
-    background-color: var(--shiki-light-bg) !important;
-    font-style: var(--shiki-light-font-style) !important;
-    font-weight: var(--shiki-light-font-weight) !important;
-    text-decoration: var(--shiki-light-text-decoration) !important;
+  .astro-code span[style] {
+    transition: color var(--theme-duration) ease, background-color var(--theme-duration) ease;
   }
 }
 
