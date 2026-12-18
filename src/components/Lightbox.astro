@@ -121,9 +121,9 @@
   /* While dragging, the caption's opacity follows the finger directly (no transition). */
   .lightbox.dragging .lightbox-caption { transition: none; }
   /* border-radius moves with the transform so the corners look the same 4px at every scale. */
-  .lightbox.presenting img, .lightbox.settling img { transition: transform 615ms var(--spring-modal), border-radius 615ms var(--spring-modal); }
-  .lightbox.returning img { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1), border-radius 420ms cubic-bezier(0.2, 0.9, 0.25, 1); }
-  .lightbox.flinging img { transition: transform 260ms cubic-bezier(0.3, 0, 0.8, 0.4), border-radius 260ms cubic-bezier(0.3, 0, 0.8, 0.4); }
+  .lightbox.presenting img, .lightbox.settling img { transition: transform 615ms var(--spring-modal), border-radius 615ms var(--spring-modal), clip-path 615ms var(--spring-modal); }
+  .lightbox.returning img { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1), border-radius 420ms cubic-bezier(0.2, 0.9, 0.25, 1), clip-path 420ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .lightbox.flinging img { transition: transform 260ms cubic-bezier(0.3, 0, 0.8, 0.4), border-radius 260ms cubic-bezier(0.3, 0, 0.8, 0.4), clip-path 260ms cubic-bezier(0.3, 0, 0.8, 0.4); }
   .lightbox.presenting .lightbox-close, .lightbox.presenting::before,
   .lightbox:is(.settling, .returning, .flinging) :is(.lightbox-close, .lightbox-caption),
   .lightbox:is(.settling, .returning, .flinging)::before { transition: opacity 300ms ease; }
@@ -158,8 +158,9 @@
   // Set the photo's transform. The corner radius is divided by the scale so the visible corners
   // stay a constant 4px however big or small the photo is drawn.
   const RADIUS = 4;
-  function setTransform(transform: string, scale = 1) {
+  function setTransform(transform: string, scale = 1, clip?: string) {
     photo.style.transform = transform;
+    photo.style.clipPath = clip ?? '';
     if (scale === 1) photo.style.removeProperty('border-radius');
     else photo.style.borderRadius = `${RADIUS / scale}px`;
   }
@@ -187,14 +188,24 @@
 
   // Transform that puts the full-screen photo exactly over `target`. Uses the untransformed
   // layout box (offset*), so it works mid-drag; the dialog fills the viewport at 0,0.
-  function transformTo(target: DOMRect) {
+  // `cropped`: the page shows the photo cropped to `target` (object-fit: cover, e.g. a paging
+  // gallery photo that fills its box). Then the photo is scaled to cover `target` and clipped to it,
+  // so it zooms between the cropped and the full photo instead of popping at the end.
+  function transformTo(target: DOMRect, cropped = false) {
     const width = photo.offsetWidth, height = photo.offsetHeight;
     if (!width || !height) return undefined;
     const dx = target.left + target.width / 2 - (photo.offsetLeft + width / 2);
     const dy = target.top + target.height / 2 - (photo.offsetTop + height / 2);
-    const scale = target.width / width;
-    return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, scale };
+    const scale = cropped ? Math.max(target.width / width, target.height / height) : target.width / width;
+    const clip = cropped
+      ? `inset(${(height - target.height / scale) / 2}px ${(width - target.width / scale) / 2}px round ${RADIUS / scale}px)`
+      : undefined;
+    return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, scale, clip };
   }
+  const isCropped = (img?: HTMLImageElement) => !!img && getComputedStyle(img).objectFit === 'cover';
+  // The uncropped clip at the photo's current scale: the other end of a crop animation
+  // (clip-path only animates between two inset() values, not from none).
+  const fullClip = (scale = 1) => `inset(0px 0px round ${RADIUS / scale}px)`;
   // Where the tapped photo is now, if it's on screen to return to.
   function sourceRect() {
     const rect = source?.getBoundingClientRect();
@@ -249,18 +260,22 @@
     setState('instant');
     dialog.showModal();
 
-    const start = animate() && photo.complete ? transformTo(from.getBoundingClientRect()) : undefined;
+    const start = animate() && photo.complete ? transformTo(from.getBoundingClientRect(), isCropped(from)) : undefined;
     if (!start) { setState(); return; }
 
-    // Start exactly over the tapped photo, then spring to full screen.
-    setTransform(start.transform, start.scale);
+    // Start exactly over the tapped photo (cropped like it, if it is), then spring to full screen.
+    setTransform(start.transform, start.scale, start.clip);
     setMaterial(0);
     from.style.visibility = 'hidden';
     photo.getBoundingClientRect(); // commit the start position before transitioning
     setState('presenting');
-    setTransform('');
+    setTransform('', 1, start.clip && fullClip());
     setMaterial();
-    later(PRESENT_MS, () => { if (dialog.classList.contains('presenting')) setState(); });
+    later(PRESENT_MS, () => {
+      if (!dialog.classList.contains('presenting')) return;
+      setState();
+      photo.style.clipPath = ''; // done; double-tap zoom manages the corners itself
+    });
   }
 
   // Hand back to the photo on the page. It was hidden while the viewer was open, and Chrome drops
@@ -275,6 +290,7 @@
       pagePhoto.style.visibility = '';
     }
     setState('instant');
+    photo.style.clipPath = '';
     dialog.close();
   }
 
@@ -285,8 +301,14 @@
     if (!animate()) return finish();
 
     const target = sourceRect();
-    const end = target && transformTo(target);
+    const end = target && transformTo(target, isCropped(source));
     if (end && target) {
+      if (end.clip) {
+        // Start the crop from the uncropped photo at its current size (no transition yet).
+        setState('instant');
+        photo.style.clipPath = fullClip(photo.getBoundingClientRect().width / photo.offsetWidth);
+        photo.getBoundingClientRect();
+      }
       setState('returning');
       let duration = RETURN_MS;
       if (fromDrag) {
@@ -298,10 +320,10 @@
         if (distance > 1) {
           const spring = velocitySpring((vx * pathX + vy * pathY) / distance / distance);
           duration = spring.duration;
-          photo.style.transition = `transform ${duration}ms ${spring.easing}, border-radius ${duration}ms ${spring.easing}`;
+          photo.style.transition = ['transform', 'border-radius', 'clip-path'].map((p) => `${p} ${duration}ms ${spring.easing}`).join(', ');
         }
       }
-      setTransform(end.transform, end.scale);
+      setTransform(end.transform, end.scale, end.clip);
       setMaterial(0);
       return later(duration, finish);
     }
