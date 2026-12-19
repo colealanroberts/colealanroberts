@@ -18,9 +18,11 @@ interface Props {
   caption?: string;
   /** "list" stacks photos full width; "paging" shows one at a time. */
   layout?: 'list' | 'paging';
+  /** Set on a gallery at the top of a page, to load its first photo right away. */
+  priority?: boolean;
 }
 
-const { images, caption, layout = 'list' } = Astro.props;
+const { images, caption, layout = 'list', priority = false } = Astro.props;
 const paging = layout === 'paging' && images.length > 1;
 
 // Measure each photo at build time (local files in public/), as displayed: EXIF orientations
@@ -55,7 +57,7 @@ const lightboxAttributes = (photo: Photo) =>
       <div class="track" data-track>
         {images.map((photo, i) => (
           <div class="slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${images.length}`}>
-            <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" {...lightboxAttributes(photo)} />
+            <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={priority && i === 0 ? 'high' : undefined} decoding="async" {...lightboxAttributes(photo)} />
           </div>
         ))}
       </div>
@@ -85,7 +87,7 @@ const lightboxAttributes = (photo: Photo) =>
   <figure class="photo-gallery list">
     {images.map((photo, i) => {
       // width/height reserve each photo's space before it loads, so the page doesn't shift.
-      const img = <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading="lazy" decoding="async" {...lightboxAttributes(photo)} />;
+      const img = <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={priority && i === 0 ? 'eager' : 'lazy'} fetchpriority={priority && i === 0 ? 'high' : undefined} decoding="async" {...lightboxAttributes(photo)} />;
       return photo.caption ? <div>{img}<p class="photo-caption">{photo.caption}</p></div> : img;
     })}
     {caption && <figcaption>{caption}</figcaption>}
