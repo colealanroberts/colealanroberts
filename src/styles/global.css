@@ -17,6 +17,7 @@
   --background: var(--light, #ffffff) var(--dark, #0e0e0d);
   --foreground: var(--light, #111210) var(--dark, #fff);
   --foreground-muted: var(--light, #74766f) var(--dark, #6f6f6e);
+  --wordmark-secondary: var(--light, #74766f) var(--dark, #a1a39f);
   --font-sans: 'Public Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --foreground-secondary: var(--light, #5c5e59) var(--dark, #a1a39f);
   --quote-color: var(--light, #3f413c) var(--dark, #b7b9b5);
@@ -25,6 +26,7 @@
   --separator-color: var(--light, rgb(0 0 0 / 10%)) var(--dark, rgb(255 255 255 / 10%));
   --border-color: var(--light, #e2e3df) var(--dark, #292b27);
   --code-background: var(--light, #eeefeb) var(--dark, #20221e);
+  --code-block-background: var(--light, #ffffff) var(--dark, #171816);
   --surface: var(--light, rgb(0 0 0 / 5%)) var(--dark, rgb(255 255 255 / 5%));
   --surface-hover: var(--light, rgb(0 0 0 / 8%)) var(--dark, rgb(255 255 255 / 8%));
   /* Spring like SwiftUI's .spring(response: 0.5, dampingFraction: 0.6): settles in ~780ms, overshoots ~9%. */
@@ -43,22 +45,25 @@
 @property --foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --foreground-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --foreground-secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --wordmark-secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --quote-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --highlight { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --separator-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --border-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --code-background { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --code-block-background { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --surface-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
-/* Code blocks: Shiki writes both themes' colours inline, as variables. */
-.astro-code { background-color: var(--light, var(--shiki-light-bg)) var(--dark, var(--shiki-dark-bg)); }
+/* Code blocks: Shiki writes both themes' text colours inline, as variables. The background is ours, as
+   its dark one is bluer than the rest of the site. */
+.astro-code { background-color: var(--code-block-background); }
 .astro-code,
 .astro-code span[style] { color: var(--light, var(--shiki-light)) var(--dark, var(--shiki-dark)); }
 
 @media (prefers-reduced-motion: no-preference) {
   :root {
-    transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --surface, --surface-hover;
+    transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --wordmark-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --code-block-background, --surface, --surface-hover;
     transition-duration: var(--theme-duration);
     transition-timing-function: ease;
   }
@@ -66,7 +71,7 @@
   /* Code colours aren't among the registered variables above, so they ease by themselves. */
   .astro-code,
   .astro-code span[style] {
-    transition: color var(--theme-duration) ease, background-color var(--theme-duration) ease;
+    transition: color var(--theme-duration) ease;
   }
 }
 
