@@ -1,6 +1,5 @@
 ---
 import Container from "../components/Container.astro";
-import Footer from "../components/Footer.astro";
 import GoogleAnalytics from "../components/GoogleAnalytics.astro";
 import Head from "../components/Head.astro";
 import Navigation from "../components/Navigation.astro";
@@ -19,9 +18,8 @@ const { hideNavigation = false, hideBranding = false, showThemeSwitch = false } 
     </head>
     <body>
         <Container>
-            {!hideNavigation && <Navigation />}
+            {!hideNavigation && <Navigation showThemeSwitch={showThemeSwitch} />}
                 <slot />
-            {showThemeSwitch && <Footer />}
         </Container>
     </body>
 </html>
