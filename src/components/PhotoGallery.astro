@@ -9,6 +9,8 @@ interface Photo {
   alt: string;
   /** Shown with the photo, and under it when enlarged. */
   caption?: string;
+  /** Set to false to stop the photo opening full screen when clicked or tapped. */
+  zoom?: boolean;
 }
 
 interface Props {
@@ -42,6 +44,9 @@ const tallest = sizes.every(Boolean)
 const label = caption ?? 'Photo gallery';
 // The caption the enlarged view shows: the photo's own, or the gallery's when it has one photo.
 const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 ? caption : undefined);
+// Lightbox.astro opens any image with data-lightbox, so photos with zoom off go without it.
+const lightboxAttributes = (photo: Photo) =>
+  photo.zoom === false ? {} : { 'data-lightbox': '', 'data-caption': lightboxCaption(photo) };
 ---
 {paging ? (
   <figure class="photo-gallery paging" data-photo-gallery role="region" aria-roledescription="carousel" aria-label={label} tabindex="-1"
@@ -50,7 +55,7 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
       <div class="track" data-track>
         {images.map((photo, i) => (
           <div class="slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${images.length}`}>
-            <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />
+            <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading={i === 0 ? 'eager' : 'lazy'} decoding="async" {...lightboxAttributes(photo)} />
           </div>
         ))}
       </div>
@@ -80,7 +85,7 @@ const lightboxCaption = (photo: Photo) => photo.caption ?? (images.length === 1 
   <figure class="photo-gallery list">
     {images.map((photo, i) => {
       // width/height reserve each photo's space before it loads, so the page doesn't shift.
-      const img = <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading="lazy" decoding="async" data-lightbox data-caption={lightboxCaption(photo)} />;
+      const img = <img src={photo.src} alt={photo.alt} width={sizes[i]?.width} height={sizes[i]?.height} loading="lazy" decoding="async" {...lightboxAttributes(photo)} />;
       return photo.caption ? <div>{img}<p class="photo-caption">{photo.caption}</p></div> : img;
     })}
     {caption && <figcaption>{caption}</figcaption>}
