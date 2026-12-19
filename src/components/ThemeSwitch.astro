@@ -54,14 +54,19 @@
   input { position: absolute; top: -9px; left: 0; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: inherit; }
   .theme-switch:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
 
+  /* Icons only where the header is too narrow for the labels, which screen readers still get. */
+  @media (max-width: 480px) {
+    label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .theme-switch::before { transition: translate 500ms var(--spring-thumb), background-color var(--theme-duration) ease; }
   }
 </style>
 <!-- Hidden until the script runs, as it does nothing without it. -->
 <div class="theme-switch" id="theme-switch" role="radiogroup" aria-label="Appearance" hidden>
-  <label><input type="radio" name="theme" value="light" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.75 1.75M17.65 17.65l1.75 1.75M4.6 19.4l1.75-1.75M17.65 6.35l1.75-1.75" /></svg>Light</label>
-  <label><input type="radio" name="theme" value="dark" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.8 8.8 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" /></svg>Dark</label>
+  <label><input type="radio" name="theme" value="light" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.75 1.75M17.65 17.65l1.75 1.75M4.6 19.4l1.75-1.75M17.65 6.35l1.75-1.75" /></svg><span>Light</span></label>
+  <label><input type="radio" name="theme" value="dark" autocomplete="off" /><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.8 8.8 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" /></svg><span>Dark</span></label>
 </div>
 <!-- Inline, so the right segment is selected before the first paint. -->
 <script is:inline>
