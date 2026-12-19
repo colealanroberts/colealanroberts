@@ -13,7 +13,7 @@ interface Props {
 }
 const { post: { data }, postNumber } = Astro.props;
 ---
-<BaseLayout title={data.title} description={data.description}>
+<BaseLayout title={data.title} description={data.description} showThemeSwitch>
   <main class="blog-page">
     <Breadcrumbs items={[{ label: 'Home', href: withBase() }, { label: 'Blog', href: withBase('blog/') }, { label: data.title }]} />
     <article>
