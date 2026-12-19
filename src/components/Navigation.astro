@@ -52,17 +52,28 @@ const isBlog = Astro.url.pathname.replace(/\/$/, '') === blogPath.replace(/\/$/,
     letter-spacing: 1.5px;
 }
 
+/* Set like the post titles rather than the labels around it. The negative margins stop it, being
+   taller than the links, from pushing the page down. */
 #wordmark {
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: var(--foreground-muted);
+    display: block;
+    margin: -4px 0;
+    color: var(--foreground);
+    font-size: 1.125rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-transform: lowercase;
+    white-space: nowrap;
+}
+
+#wordmark span {
+    color: var(--wordmark-secondary);
 }
 
 </style>
 <nav class="navigation" aria-label="Primary">
     <ul>
         <li>
-            <a id="wordmark" href={withBase()}>Cole Roberts</a>
+            <a id="wordmark" href={withBase()}>Cole <span>Roberts</span></a>
         </li>
         {showThemeSwitch && <li class="theme"><ThemeSwitch /></li>}
         <li><a class="blog-link" href={blogPath} aria-current={isBlog ? 'true' : undefined}>Blog</a></li>

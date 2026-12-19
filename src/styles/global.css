@@ -17,6 +17,7 @@
   --background: var(--light, #ffffff) var(--dark, #0e0e0d);
   --foreground: var(--light, #111210) var(--dark, #fff);
   --foreground-muted: var(--light, #74766f) var(--dark, #6f6f6e);
+  --wordmark-secondary: var(--light, #74766f) var(--dark, #a1a39f);
   --font-sans: 'Public Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
   --foreground-secondary: var(--light, #5c5e59) var(--dark, #a1a39f);
   --quote-color: var(--light, #3f413c) var(--dark, #b7b9b5);
@@ -44,6 +45,7 @@
 @property --foreground { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --foreground-muted { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --foreground-secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --wordmark-secondary { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --quote-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --highlight { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --separator-color { syntax: '<color>'; inherits: true; initial-value: transparent; }
@@ -61,7 +63,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :root {
-    transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --code-block-background, --surface, --surface-hover;
+    transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --wordmark-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --code-block-background, --surface, --surface-hover;
     transition-duration: var(--theme-duration);
     transition-timing-function: ease;
   }
