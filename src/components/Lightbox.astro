@@ -94,13 +94,14 @@
     opacity: var(--material-opacity, 1);
   }
 
-  /* Desktop: keep clear space around the photo, so it never runs to the window edges or under
-     the close button (which sits 24px in from the corner). */
+  /* Desktop: keep clear space around the photo, so it never runs to the window edges. The close
+     button floats 16px to the right of the photo, level with its top (placeClose in the script);
+     the 76px at the sides fits that gap, the 36px button and 24px to the window edge. */
   @media (hover: hover) and (pointer: fine) {
     /* No bounce with a mouse: .spring(response: 0.45, dampingFraction: 1). */
     .lightbox { --spring-modal: linear(0, 0.0339, 0.1129, 0.2124, 0.3174, 0.4189, 0.5121, 0.595, 0.6668, 0.728, 0.7793, 0.822, 0.8571, 0.8857, 0.909, 0.9277, 0.9428, 0.9548, 0.9644, 0.972, 0.978, 0.9828, 0.9866, 0.9895, 0.9918, 0.9936, 0.9951, 0.9962, 0.997, 0.9977, 1); }
     .lightbox { padding: 76px 76px calc(48px + 100lvh - 100dvh); }
-    .lightbox-close { top: 24px; right: 24px; }
+    .lightbox-close { top: var(--photo-top, 24px); left: calc(var(--photo-right, 100% - 76px) + 16px); right: auto; }
   }
   .lightbox-close:focus { outline: none; }
 
@@ -235,8 +236,20 @@
 
     dialog.append(photo, caption, close);
     document.body.append(dialog);
+    // Runs on opening, when the photo loads and when the window changes size, always before painting.
+    const resized = new ResizeObserver(placeClose);
+    resized.observe(dialog);
+    resized.observe(photo);
     setUpDismissal();
     return dialog;
+  }
+
+  // Where the full-screen photo sits, for the close button beside it on desktop. Uses the layout box
+  // (offset*), so the button holds still while the photo animates.
+  function placeClose() {
+    if (!photo.offsetWidth) return; // closed, or not loaded yet
+    dialog.style.setProperty('--photo-top', `${photo.offsetTop}px`);
+    dialog.style.setProperty('--photo-right', `${photo.offsetLeft + photo.offsetWidth}px`);
   }
 
   // Show a photo (and its caption, set by the gallery as data-caption) in the viewer.
