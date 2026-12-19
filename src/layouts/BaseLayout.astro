@@ -9,7 +9,7 @@ const title = () => {
   return Astro.props.frontmatter?.title || Astro.props.title;
 };
 
-const { hideNavigation = false, hideBranding = false } = Astro.props;
+const { hideNavigation = false, hideBranding = false, showThemeSwitch = false } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -21,7 +21,7 @@ const { hideNavigation = false, hideBranding = false } = Astro.props;
         <Container>
             {!hideNavigation && <Navigation />}
                 <slot />
-            <Footer />
+            {showThemeSwitch && <Footer />}
         </Container>
     </body>
 </html>
