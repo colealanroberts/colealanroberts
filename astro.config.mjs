@@ -11,7 +11,7 @@ export default defineConfig({
   markdown: {
     shikiConfig: {
       themes: { light: 'github-light', dark: 'github-dark' },
-      defaultColor: 'light-dark()',
+      defaultColor: false, // both themes as variables; global.css picks one
     },
   },
 
