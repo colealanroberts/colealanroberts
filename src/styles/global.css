@@ -74,6 +74,8 @@ html {
   background-color: var(--background);
   -webkit-font-smoothing: antialiased;
   font-synthesis: none;
+  /* No double-tap zoom; scrolling and pinch-zoom still work. */
+  touch-action: manipulation;
 }
 
 body {
