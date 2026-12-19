@@ -179,7 +179,7 @@ const lightboxAttributes = (photo: Photo) =>
      built into the drawing. */
   .dots { display: block; margin: 8px auto 0; overflow: visible; }
   /* The site's dark colour (dark mode's --background) on the light page. */
-  .dots { color: light-dark(#0e0e0d, #fff); transition: color var(--theme-duration) ease; }
+  .dots { color: var(--light, #0e0e0d) var(--dark, #fff); transition: color var(--theme-duration) ease; }
   @media (prefers-reduced-motion: reduce) { .dots { transition: none; } }
 
   @media (hover: none) and (pointer: coarse) {

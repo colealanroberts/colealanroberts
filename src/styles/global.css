@@ -9,26 +9,33 @@
 :root {
   /* Follows the system unless the visitor picked a theme (data-theme, set in Head.astro). */
   color-scheme: light dark;
+  /* light-dark() for Safari before 17.5: var(--light, A) var(--dark, B) is A in light mode and B in
+     dark. One of the two is always "initial", which uses its fallback; the other is empty. */
+  --light: initial;
+  --dark: ;
   --theme-duration: 350ms;
-  --background: light-dark(#ffffff, #0e0e0d);
-  --foreground: light-dark(#111210, #fff);
-  --foreground-muted: light-dark(#74766f, #6f6f6e);
+  --background: var(--light, #ffffff) var(--dark, #0e0e0d);
+  --foreground: var(--light, #111210) var(--dark, #fff);
+  --foreground-muted: var(--light, #74766f) var(--dark, #6f6f6e);
   --font-sans: 'Public Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --foreground-secondary: light-dark(#5c5e59, #a1a39f);
-  --quote-color: light-dark(#3f413c, #b7b9b5);
+  --foreground-secondary: var(--light, #5c5e59) var(--dark, #a1a39f);
+  --quote-color: var(--light, #3f413c) var(--dark, #b7b9b5);
   --accent: #007aff;
-  --highlight: light-dark(#f06000, #cd5900);
-  --separator-color: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%));
-  --border-color: light-dark(#e2e3df, #292b27);
-  --code-background: light-dark(#eeefeb, #20221e);
-  --surface: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%));
-  --surface-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%));
+  --highlight: var(--light, #f06000) var(--dark, #cd5900);
+  --separator-color: var(--light, rgb(0 0 0 / 10%)) var(--dark, rgb(255 255 255 / 10%));
+  --border-color: var(--light, #e2e3df) var(--dark, #292b27);
+  --code-background: var(--light, #eeefeb) var(--dark, #20221e);
+  --surface: var(--light, rgb(0 0 0 / 5%)) var(--dark, rgb(255 255 255 / 5%));
+  --surface-hover: var(--light, rgb(0 0 0 / 8%)) var(--dark, rgb(255 255 255 / 8%));
   /* Spring like SwiftUI's .spring(response: 0.5, dampingFraction: 0.6): settles in ~780ms, overshoots ~9%. */
   --spring: linear(0, 0.047, 0.163, 0.314, 0.477, 0.633, 0.771, 0.884, 0.97, 1.031, 1.07, 1.089, 1.095, 1.09, 1.079, 1.065, 1.049, 1.034, 1.021, 1.011, 1.003, 0.997, 0.993, 0.992, 0.991, 0.991, 0.993, 0.994, 0.995, 0.997, 1);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --light: ; --dark: initial; }
+}
 :root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='dark'] { color-scheme: dark; --light: ; --dark: initial; }
 
 /* Colours ease between light and dark together. Registering them as colours is what lets the
    browser animate the variables themselves, so everything that uses one stays in step. */
@@ -44,6 +51,11 @@
 @property --surface { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --surface-hover { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
+/* Code blocks: Shiki writes both themes' colours inline, as variables. */
+.astro-code { background-color: var(--light, var(--shiki-light-bg)) var(--dark, var(--shiki-dark-bg)); }
+.astro-code,
+.astro-code span[style] { color: var(--light, var(--shiki-light)) var(--dark, var(--shiki-dark)); }
+
 @media (prefers-reduced-motion: no-preference) {
   :root {
     transition-property: --background, --foreground, --foreground-muted, --foreground-secondary, --quote-color, --highlight, --separator-color, --border-color, --code-background, --surface, --surface-hover;
@@ -51,7 +63,7 @@
     transition-timing-function: ease;
   }
 
-  /* Code colours are written inline by Shiki rather than taken from the variables. */
+  /* Code colours aren't among the registered variables above, so they ease by themselves. */
   .astro-code,
   .astro-code span[style] {
     transition: color var(--theme-duration) ease, background-color var(--theme-duration) ease;
