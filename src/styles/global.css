@@ -128,8 +128,8 @@ ul>li>a {
   text-decoration: none;
 }
 
-.numbered-section li > a:hover,
-.numbered-section li > a:focus-visible {
+.home-section li > a:hover,
+.home-section li > a:focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -161,15 +161,15 @@ ul>li>a {
     margin-bottom: 24px;
 }
 
-.numbered-section {
+.home-section {
   position: relative;
 }
 
-.numbered-section + .numbered-section {
+.home-section + .home-section {
   margin-top: 64px;
 }
 
-.numbered-section .subheader {
+.home-section .subheader {
   margin-top: 0;
 }
 
