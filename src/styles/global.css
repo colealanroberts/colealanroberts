@@ -124,8 +124,14 @@ ul>li {
 
 ul>li>a {
   font-size: 1.2rem;
-  color: var(--foreground-muted);
+  color: var(--foreground);
   text-decoration: none;
+}
+
+.numbered-section li > a:hover,
+.numbered-section li > a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .about {
@@ -148,6 +154,7 @@ ul>li>a {
 }
 
 .subheader {
+    color: var(--foreground-muted);
     text-transform: uppercase;
     letter-spacing: 1.5px;
     font-size: 0.75rem;
