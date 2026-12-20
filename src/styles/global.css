@@ -124,8 +124,14 @@ ul>li {
 
 ul>li>a {
   font-size: 1.2rem;
-  color: var(--foreground-muted);
+  color: var(--foreground);
   text-decoration: none;
+}
+
+.home-section li > a:hover,
+.home-section li > a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .about {
@@ -148,21 +154,22 @@ ul>li>a {
 }
 
 .subheader {
+    color: var(--foreground-muted);
     text-transform: uppercase;
     letter-spacing: 1.5px;
     font-size: 0.75rem;
     margin-bottom: 24px;
 }
 
-.numbered-section {
+.home-section {
   position: relative;
 }
 
-.numbered-section + .numbered-section {
+.home-section + .home-section {
   margin-top: 64px;
 }
 
-.numbered-section .subheader {
+.home-section .subheader {
   margin-top: 0;
 }
 
