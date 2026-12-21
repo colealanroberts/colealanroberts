@@ -79,7 +79,8 @@ html {
   background-color: var(--background);
   -webkit-font-smoothing: antialiased;
   font-synthesis: none;
-  /* No double-tap zoom; scrolling and pinch-zoom still work. */
+  /* No double-tap zoom; scrolling and pinch-zoom still work. iOS Safari also needs
+     lib/no-double-tap-zoom.ts. */
   touch-action: manipulation;
 }
 
