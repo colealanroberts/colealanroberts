@@ -1,8 +1,6 @@
 ---
 import { withBase } from '../lib/paths';
-import ThemeSwitch from './ThemeSwitch.astro';
 
-const { showThemeSwitch = false } = Astro.props;
 const blogPath = withBase('blog/');
 const isBlog = Astro.url.pathname.replace(/\/$/, '') === blogPath.replace(/\/$/, '') || Astro.url.pathname.startsWith(blogPath);
 ---
@@ -40,13 +38,6 @@ const isBlog = Astro.url.pathname.replace(/\/$/, '') === blogPath.replace(/\/$/,
     color: var(--foreground);
 }
 
-/* Beside the Blog link. The negative margin stops the switch, which is taller than the links, from
-   pushing the page down. */
-.navigation .theme {
-    display: flex;
-    margin: -10px 0 -10px auto;
-}
-
 .blog-link {
     text-transform: uppercase;
     letter-spacing: 1.5px;
@@ -75,7 +66,6 @@ const isBlog = Astro.url.pathname.replace(/\/$/, '') === blogPath.replace(/\/$/,
         <li>
             <a id="wordmark" href={withBase()}>Cole <span>Roberts</span></a>
         </li>
-        {showThemeSwitch && <li class="theme"><ThemeSwitch /></li>}
         <li><a class="blog-link" href={blogPath} aria-current={isBlog ? 'true' : undefined}>Blog</a></li>
     </ul>
 </nav>
