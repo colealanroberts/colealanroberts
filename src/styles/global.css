@@ -7,7 +7,7 @@
 }
 
 :root {
-  /* Follows the system unless the visitor picked a theme (data-theme, set in Head.astro). */
+  /* Follows the system. */
   color-scheme: light dark;
   /* light-dark() for Safari before 17.5: var(--light, A) var(--dark, B) is A in light mode and B in
      dark. One of the two is always "initial", which uses its fallback; the other is empty. */
@@ -34,10 +34,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) { --light: ; --dark: initial; }
+  :root { --light: ; --dark: initial; }
 }
-:root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; --light: ; --dark: initial; }
 
 /* Colours ease between light and dark together. Registering them as colours is what lets the
    browser animate the variables themselves, so everything that uses one stays in step. */
